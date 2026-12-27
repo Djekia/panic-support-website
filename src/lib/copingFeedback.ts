@@ -536,6 +536,21 @@ export function syncCopingFeedbackWithCloud(
       /* offline / rules unpublished: local + queue carry on */
     }
 
+    if (cloudEntries === null) {
+      // Pull failed: queue NO diff ops and never rewrite the remote
+      // tombstone doc from local state alone. Pushing local rows /
+      // local-only tombstones now could resurrect ratings deleted
+      // (or wiped) on another device, because the next sync flushes
+      // the queue before it pulls. Already-queued add/delete ops
+      // stay queued; the next successful pull merges and diffs.
+      const pendingNow = await readPendingSync(uid);
+      return {
+        ok: false,
+        remaining: pendingNow.queue.length,
+        quarantined: pendingNow.deadLetter?.length ?? 0,
+      };
+    }
+
     // Race guard: re-read local state + tombstones after the pull.
     // Anything added/deleted while sync was awaiting must win over
     // the snapshot taken at sync start. Entries present in the

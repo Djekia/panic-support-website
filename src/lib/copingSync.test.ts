@@ -257,6 +257,30 @@ describe('coping feedback sync', () => {
     expect(cloudEntries()).toHaveLength(0);
   });
 
+  it('failed pull queues no diff ops, so a delete elsewhere is not resurrected', async () => {
+    // Local stale copy; another device already deleted it (cloud
+    // row gone, tombstone present).
+    writeCopingFeedbackState(
+      { version: 2, entries: [entry()], legacyCounts: {} },
+      UID,
+    );
+    cloud.docs.set(cloud.key(UID, 'settings', 'deletedCopingFeedback'), {
+      ids: { 'entry-1': 9999999999999 },
+      updatedAt: 9999999999999,
+    });
+    cloud.fail = 'offline';
+    const offline = await syncCopingFeedbackWithCloud(UID);
+    expect(offline.ok).toBe(false);
+    expect((await readPendingSync(UID)).queue).toEqual([]);
+    // Back online: tombstone wins, nothing is pushed back.
+    cloud.fail = false;
+    const online = await syncCopingFeedbackWithCloud(UID);
+    expect(online.ok).toBe(true);
+    await settle();
+    expect(await readCopingFeedbackAsync(UID)).toEqual([]);
+    expect(cloudEntries()).toHaveLength(0);
+  });
+
   it('second device does not resurrect entries after a wipe elsewhere', async () => {
     const saved = await addCopingEntry(UID, {
       techniqueId: 'box-breathing',
