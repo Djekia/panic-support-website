@@ -49,6 +49,7 @@ const DESKTOP_ENTRIES: NavEntry[] = [
   { tab: 'chat', labelKey: 'nav.chat', Icon: IconChat },
   { view: 'checkin', labelKey: 'nav.checkin', Icon: IconCalendarCheck },
   { view: 'routine', labelKey: 'nav.routine', Icon: IconPill },
+  { view: 'calm-plan', labelKey: 'nav.calmPlan', Icon: IconHeart },
   { view: 'episodes', labelKey: 'nav.episodes', Icon: IconChart },
   { view: 'faith', labelKey: 'nav.faith', Icon: IconHands },
   { view: 'emergency-map', labelKey: 'nav.hospitals', Icon: IconHospitalPin },
@@ -62,6 +63,7 @@ const MORE_ITEMS: {
 }[] = [
   { view: 'checkin', labelKey: 'nav.checkin', Icon: IconCalendarCheck },
   { view: 'routine', labelKey: 'nav.routine', Icon: IconPill },
+  { view: 'calm-plan', labelKey: 'nav.calmPlan', Icon: IconHeart },
   { view: 'episodes', labelKey: 'nav.episodes', Icon: IconChart },
   { view: 'faith', labelKey: 'nav.faith', Icon: IconHands },
   { view: 'emergency-map', labelKey: 'nav.hospitals', Icon: IconHospitalPin },

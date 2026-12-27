@@ -349,6 +349,14 @@ export const LOCAL_STORES: readonly LocalStore[] = [
     clearOnLogout: true,
   },
   {
+    id: 'calmSetup',
+    kind: 'json',
+    key: guestBase('psw_calm_setup'),
+    exportable: true,
+    clearOnWipe: true,
+    clearOnLogout: true,
+  },
+  {
     id: 'chatProvider',
     kind: 'string',
     key: guestBase('psw_chat_provider'),

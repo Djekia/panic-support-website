@@ -23,6 +23,7 @@ const MORE_KEYS: Record<Exclude<MoreView, null>, StringKey> = {
   faith: 'nav.faith',
   settings: 'nav.settings',
   'emergency-map': 'nav.hospitals',
+  'calm-plan': 'nav.calmPlan',
 };
 
 export interface ScreenState {

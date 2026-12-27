@@ -901,3 +901,11 @@ html.screen-transition::view-transition-new(screen) {
     animation: none;
   }
 }
+
+/* Sensory-safe profile (My calm plan): applied in Panic Mode only. */
+.sensory-large-text { font-size: 118%; }
+.sensory-high-contrast .card-surface { border-color: rgba(255, 255, 255, 0.45); }
+.sensory-reduce-motion *, .sensory-reduce-motion *::before, .sensory-reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}

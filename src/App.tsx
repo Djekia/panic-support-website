@@ -70,6 +70,7 @@ const EmergencyMap = lazy(() =>
 );
 const AdminConsole = lazy(() => import('./components/AdminConsole'));
 const AboutPage = lazy(() => import('./components/AboutPage'));
+const CalmSetupScreen = lazy(() => import('./components/CalmSetup'));
 
 function LoadingFallback() {
   const { tr } = useLanguage();
@@ -95,6 +96,7 @@ function Shell() {
   const [moreView, setMoreView] = useState<MoreView>(null);
   const [navExpanded, setNavExpanded] = useState(true);
   const [panicOpen, setPanicOpen] = useState(false);
+  const [neutralOpen, setNeutralOpen] = useState(false);
   const [screenAnnouncement, setScreenAnnouncement] = useState('');
   const mainRef = useRef<HTMLElement>(null);
   const prevScreenRef = useRef<string | null>(null);
@@ -539,6 +541,8 @@ function Shell() {
         return <Settings onSignIn={() => setAuthOpen(true)} />;
       case 'emergency-map':
         return <EmergencyMap />;
+      case 'calm-plan':
+        return <CalmSetupScreen onQuickExit={() => setNeutralOpen(true)} />;
       default:
         return null;
     }
@@ -746,6 +750,17 @@ function Shell() {
         </div>
       )}
 
+      {neutralOpen && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-night-950 px-4" role="dialog" aria-modal="true" aria-label={tr('A quiet page', 'একটি নিরিবিলি পৃষ্ঠা')}>
+          <div className="text-center">
+            <p className="font-display text-2xl text-mist-50">{tr('A quiet moment.', 'একটি নিরিবিলি মুহূর্ত।')}</p>
+            <button type="button" onClick={() => setNeutralOpen(false)} className="mt-5 min-h-11 rounded-full border border-night-700/70 px-5 text-sm font-medium text-mist-100 hover:bg-night-850">
+              {tr('Return', 'ফিরুন')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Emergency Alert Modal - shown when reach out button is clicked */}
       {showEmergencyAlert && (
         <EmergencyNotification
@@ -770,6 +785,7 @@ function Shell() {
             guest={isGuest}
             allowPersonalCard={Boolean(user)}
             onClose={() => setPanicOpen(false)}
+            onQuickExit={() => { setPanicOpen(false); setNeutralOpen(true); }}
             onLogEpisode={() => {
               setPanicOpen(false);
               goMore('episodes');

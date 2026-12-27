@@ -231,4 +231,5 @@ export type MoreView =
   | 'faith'
   | 'settings'
   | 'emergency-map'
+  | 'calm-plan'
   | null;
