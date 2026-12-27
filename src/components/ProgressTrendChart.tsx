@@ -14,11 +14,14 @@ import { useLanguage } from '../i18n/LanguageContext';
 
 const TREND_DAYS = 30;
 const TREND_WIDTH = 600;
-const TREND_HEIGHT = 260;
+// Compact: at 260 the chart stretched to ~430px tall on desktop and
+// dominated the dashboard. 180 + the max-width wrapper below keeps it
+// readable without taking over the card.
+const TREND_HEIGHT = 180;
 const TREND_LEFT = 36;
 const TREND_RIGHT = 12;
-const TREND_TOP = 12;
-const TREND_BOTTOM = 32;
+const TREND_TOP = 10;
+const TREND_BOTTOM = 28;
 const MIN_PERIOD_RECORDS = 3;
 
 type TrendView = 'both' | 'moods' | 'episodes';
@@ -418,7 +421,7 @@ export default function ProgressTrendChart({
         </section>
       )}
 
-      <div className="relative w-full">
+      <div className="relative mx-auto w-full max-w-[760px]">
         <svg
           viewBox={`0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`}
           className="h-auto w-full"

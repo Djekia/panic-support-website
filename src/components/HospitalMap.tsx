@@ -85,6 +85,16 @@ export function HospitalMap({
   const labelRef = useRef({ distanceLabel, tr });
   labelRef.current = { distanceLabel, tr };
   const fittedForRef = useRef<string>('');
+  // Last fitted bounds + whether the user has moved the map themselves.
+  // If the container settles at a different size after creation (screen
+  // animation, fonts, rotation), Leaflet's cached size is stale and the
+  // tiles/markers sit offset from the real coordinates — the list below
+  // reads correct while the map shows the wrong place. Re-measure and,
+  // until the user takes over, refit so both agree.
+  const fittedBoundsRef = useRef<Leaflet.LatLngBounds | null>(null);
+  const userMovedRef = useRef(false);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const programmaticFitAtRef = useRef(0);
   const lastSelectedRef = useRef<string | null>(null);
   const focusRestoreRef = useRef<string | null>(null);
 
@@ -172,9 +182,48 @@ export function HospitalMap({
         }).addTo(map);
         markerLayerRef.current = L.layerGroup().addTo(map);
         mapRef.current = map;
+        // A drag, or a zoom that is not our own fitBounds, means the
+        // user owns the view now: later resizes only re-measure.
+        map.on('dragstart', () => {
+          userMovedRef.current = true;
+        });
+        map.on('zoomstart', () => {
+          if (Date.now() - programmaticFitAtRef.current > 800) {
+            userMovedRef.current = true;
+          }
+        });
         setReady(true);
-        // The container can change size when fonts/layout settle.
-        window.setTimeout(() => map.invalidateSize(), 50);
+        // The container can change size when the screen animation,
+        // fonts or layout settle — a single early invalidateSize missed
+        // that and left tiles offset from the markers' coordinates.
+        // Re-measure on every real size change and refit until the
+        // user moves the map.
+        const settle = () => {
+          if (cancelled) return;
+          map.invalidateSize({ pan: false });
+          if (!userMovedRef.current && fittedBoundsRef.current) {
+            programmaticFitAtRef.current = Date.now();
+            map.fitBounds(fittedBoundsRef.current, {
+              padding: [64, 64],
+              maxZoom: 15,
+              animate: false,
+            });
+          }
+        };
+        [50, 300, 700].forEach((ms) => window.setTimeout(settle, ms));
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          let first = true;
+          const observer = new ResizeObserver(() => {
+            // The initial callback just reports the creation size.
+            if (first) {
+              first = false;
+              return;
+            }
+            settle();
+          });
+          observer.observe(containerRef.current);
+          resizeObserverRef.current = observer;
+        }
       } catch {
         if (!cancelled) onUnavailable();
       }
@@ -182,6 +231,8 @@ export function HospitalMap({
     const markers = markersRef.current;
     return () => {
       cancelled = true;
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
       leafletRef.current = null;
@@ -236,6 +287,10 @@ export function HospitalMap({
         [location.latitude, location.longitude],
         ...hospitals.map((h) => [h.latitude, h.longitude] as [number, number]),
       ]);
+      fittedBoundsRef.current = bounds;
+      userMovedRef.current = false;
+      programmaticFitAtRef.current = Date.now();
+      map.invalidateSize({ pan: false });
       map.fitBounds(bounds, {
         padding: [64, 64],
         maxZoom: 15,
