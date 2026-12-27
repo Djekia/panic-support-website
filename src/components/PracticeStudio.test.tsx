@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MEDITATIONS } from '../data/meditations';
 import { SyncedMeditationCard, Timer } from './PracticeStudio';
@@ -120,35 +120,9 @@ describe('SyncedMeditationCard Bangla mode', () => {
     localStorage.clear();
   });
 
-  it('shows Bangla title/description/transcript and plays bn-BD voice, no MP3', () => {
-    spoken.length = 0;
-    synth.speak.mockReset().mockImplementation((u: FakeUtterance) => spoken.push(u));
-    synth.getVoices.mockReset().mockReturnValue([
-      { lang: 'bn-BD', name: 'Bangla', default: true, localService: true },
-      { lang: 'en-US', name: 'English', default: false, localService: true },
-    ]);
-    vi.stubGlobal('speechSynthesis', synth);
-    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
-    const { container } = renderBn();
-    const bn = MEDITATIONS_BN['calm-breathing'];
-    expect(screen.getByText(bn.title)).toBeInTheDocument();
-    expect(screen.getByText(bn.description)).toBeInTheDocument();
-    expect(container.querySelector('audio')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /চালান/ }));
-    expect(spoken.length).toBeGreaterThan(0);
-    expect(spoken[0].lang).toBe('bn-BD');
-    expect(bn.transcript[0]).toContain(spoken[0].text.replace(/।$/, ''));
-    // Bangla transcript visible while playing
-    expect(screen.getAllByText(bn.transcript[0]).length).toBeGreaterThanOrEqual(1);
-    fireEvent.click(screen.getByRole('button', { name: /থামান/ }));
-    expect(synth.pause).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /আবার চালান/ }));
-    expect(synth.resume).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /বন্ধ করুন/ }));
-    expect(synth.cancel).toHaveBeenCalled();
-  });
-
-  it('no Bangla voice: honest notice, Bangla transcript still shown, nothing spoken', () => {
+  it('shows Bangla title/description/transcript and plays Bangla MP3 (no device voice needed)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => btoa('fake-mp3') })));
+    URL.createObjectURL = vi.fn(() => 'blob:bn-audio');
     spoken.length = 0;
     synth.speak.mockReset().mockImplementation((u: FakeUtterance) => spoken.push(u));
     synth.getVoices.mockReset().mockReturnValue([
@@ -156,13 +130,40 @@ describe('SyncedMeditationCard Bangla mode', () => {
     ]);
     vi.stubGlobal('speechSynthesis', synth);
     vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const { container } = renderBn();
+    const bn = MEDITATIONS_BN['calm-breathing'];
+    expect(screen.getByText(bn.title)).toBeInTheDocument();
+    expect(screen.getByText(bn.description)).toBeInTheDocument();
+    expect(screen.queryByText(/বাংলা ভয়েস নেই/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /চালান/ }));
+    const audio = container.querySelector('audio')!;
+    await waitFor(() => expect(audio.getAttribute('src')).toMatch(/^blob:/));
+    expect(play).toHaveBeenCalled();
+    expect(spoken).toHaveLength(0);
+    expect(screen.getAllByText(bn.transcript[0]).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole('button', { name: /থামান/ }));
+    expect(pause).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /আবার চালান/ }));
+    expect(play.mock.calls.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole('button', { name: /বন্ধ করুন/ }));
+    play.mockRestore(); pause.mockRestore();
+  });
+
+  it('no Bangla voice on device: Bangla MP3 still plays, no honest-notice needed', () => {
+    synth.getVoices.mockReset().mockReturnValue([]);
+    vi.stubGlobal('speechSynthesis', synth);
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     renderBn();
-    expect(screen.getByText(/বাংলা ভয়েস নেই/)).toBeInTheDocument();
+    expect(screen.queryByText(/বাংলা ভয়েস নেই/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /চালান/ })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'ট্রান্সক্রিপ্ট দেখান' }));
     expect(
       screen.getAllByText(MEDITATIONS_BN['calm-breathing'].transcript[0]).length,
     ).toBeGreaterThanOrEqual(1);
-    expect(spoken).toHaveLength(0);
+    play.mockRestore();
   });
 
   it('Bangla scripts match English paragraph counts for every meditation', () => {

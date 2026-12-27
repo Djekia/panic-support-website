@@ -2,9 +2,9 @@
  * Bangla scripts for the guided meditations (Practice Studio).
  *
  * Paragraph-for-paragraph counterparts of the English transcripts in
- * meditations.ts, so Bangla mode can show a Bangla transcript and read
- * it aloud with a bn-BD device voice (free browser SpeechSynthesis —
- * there is no Bangla MP3, and none is faked). Calm আপনি form, no
+ * meditations.ts. Bangla mode plays pre-generated Bangla MP3s
+ * (public/audio/bn/, see bnAudio.ts) with this transcript highlighted;
+ * a bn-BD device voice is only a fallback. Calm আপনি form, no
  * diagnosis or treatment claims, no false reassurance.
  */
 export interface MeditationBn {

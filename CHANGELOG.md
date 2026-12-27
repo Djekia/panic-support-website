@@ -8,6 +8,12 @@ when changes landed in the repository, not when they were deployed.
 
 ### Added
 
+- 2026-12-27: Bangla audio now plays on any device — pre-generated Bangla
+  MP3s (257 files, ~13 MB, bn-BD voice) for the 3 guided meditations,
+  10 techniques and every Bangla Learning chapter paragraph, with synced
+  transcript highlighting; device Bangla TTS is only a fallback, so the
+  "no Bangla voice" notice no longer blocks Practice/Learning audio.
+
 - 2026-12-27: Learning diagrams are now chapter-specific flowcharts —
   every chapter gets its own diagram (flow / steps / cycle / decision /
   triangle shapes) carrying that chapter's key ideas in EN/BN, so the

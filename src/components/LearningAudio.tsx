@@ -1,10 +1,9 @@
 /**
- * LearningAudio — listen to a Learning article/book chapter by chapter
- * with the browser's free SpeechSynthesis. Bangla text is read with a
- * bn-BD voice, English text with an English voice; when the device has
- * no Bangla voice we say so plainly and leave the transcript (the
- * article text itself, always visible below) instead of reading Bangla
- * in an English voice. No autoplay, no user text leaves the device.
+ * LearningAudio — listen to a Learning article/book chapter by chapter.
+ * Bangla paragraphs play pre-generated Bangla MP3s (public/audio/bn/),
+ * so they work on any device; English text uses the browser's free
+ * SpeechSynthesis, which is also the fallback if an MP3 cannot load.
+ * No autoplay, no user text leaves the device.
  *
  * The parent highlights the paragraph being read (onCurrentChange) and
  * can start playback from a tapped paragraph/section through the ref.
@@ -26,6 +25,7 @@ import {
   voiceForChunk,
 } from '../lib/learningAudio';
 import { useLanguage } from '../i18n/LanguageContext';
+import { bnLearningAudioSrc, resolveBnAudioSrc } from '../data/bnAudio';
 import { Card } from './ui';
 import { IconHeadphones } from './icons';
 
@@ -59,6 +59,8 @@ const LearningAudio = forwardRef<
   // Bumped on stop/restart so callbacks from a cancelled utterance
   // cannot advance a newer playback.
   const generationRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const modeRef = useRef<'mp3' | 'tts'>('tts');
   const stateRef = useRef({ status, index, rate, queue });
   stateRef.current = { status, index, rate, queue };
 
@@ -73,6 +75,7 @@ const LearningAudio = forwardRef<
 
   const stop = useCallback(() => {
     generationRef.current += 1;
+    audioRef.current?.pause();
     if (supported && 'speechSynthesis' in window)
       window.speechSynthesis.cancel();
     setStatus('idle');
@@ -84,9 +87,10 @@ const LearningAudio = forwardRef<
 
   const speakFrom = useCallback(
     (startIndex: number) => {
-      if (!supported || queue.length === 0) return;
+      if (queue.length === 0) return;
       const generation = ++generationRef.current;
-      window.speechSynthesis.cancel();
+      audioRef.current?.pause();
+      if (supported) window.speechSynthesis.cancel();
       setNotice('');
       const speakChunk = (i: number) => {
         if (generation !== generationRef.current) return;
@@ -97,6 +101,65 @@ const LearningAudio = forwardRef<
           return;
         }
         const chunk = queue[i];
+        // Bangla paragraph: pre-generated MP3 (works without a device
+        // Bangla voice). Plays the whole paragraph, then advances past
+        // its sentence chunks.
+        if (chunk.lang === 'bn' && audioRef.current && !doc.id.startsWith('article:')) {
+          modeRef.current = 'mp3';
+          setIndex(i);
+          setStatus('playing');
+          onCurrentChange(
+            `${chunk.sectionId}:${chunk.lang}:${chunk.paragraphIndex}`,
+          );
+          const audio = audioRef.current;
+          let next = i + 1;
+          while (
+            next < queue.length &&
+            queue[next].sectionId === chunk.sectionId &&
+            queue[next].paragraphIndex === chunk.paragraphIndex
+          ) next += 1;
+          audio.playbackRate = stateRef.current.rate;
+          audio.onended = () => {
+            if (generation === generationRef.current) speakChunk(next);
+          };
+          audio.onerror = () => {
+            if (generation !== generationRef.current) return;
+            // Fall through to device-voice reading for this paragraph.
+            modeRef.current = 'tts';
+            speakTtsChunk(i);
+          };
+          resolveBnAudioSrc(bnLearningAudioSrc(doc.id, chunk.sectionId, chunk.paragraphIndex))
+            .then((url) => {
+              if (generation !== generationRef.current) return;
+              audio.src = url;
+              audio.playbackRate = stateRef.current.rate;
+              return audio.play();
+            })
+            .catch(() => audio.onerror?.(new Event('error')));
+          return;
+        }
+        speakTtsChunk(i);
+      };
+      const speakTtsChunk = (i: number) => {
+        if (generation !== generationRef.current) return;
+        if (i >= queue.length) {
+          setStatus('idle');
+          setIndex(0);
+          onCurrentChange(null);
+          return;
+        }
+        const chunk = queue[i];
+        modeRef.current = 'tts';
+        if (!supported) {
+          setStatus('idle');
+          setNotice(
+            tr(
+              'This browser cannot read aloud. The full transcript is the text below.',
+              'এই ব্রাউজার পড়ে শোনাতে পারে না। পুরো লেখাটি নিচে আছে।',
+            ),
+          );
+          return;
+        }
         const picked = voiceForChunk(
           window.speechSynthesis.getVoices(),
           chunk.lang,
@@ -133,7 +196,7 @@ const LearningAudio = forwardRef<
       };
       speakChunk(startIndex);
     },
-    [supported, queue, onCurrentChange, tr],
+    [supported, queue, onCurrentChange, tr, doc.id],
   );
 
   useImperativeHandle(ref, () => ({
@@ -144,13 +207,13 @@ const LearningAudio = forwardRef<
   }));
 
   const pause = () => {
-    if (!supported) return;
-    window.speechSynthesis.pause();
+    if (modeRef.current === 'mp3') audioRef.current?.pause();
+    else if (supported) window.speechSynthesis.pause();
     setStatus('paused');
   };
   const resume = () => {
-    if (!supported) return;
-    window.speechSynthesis.resume();
+    if (modeRef.current === 'mp3') void audioRef.current?.play().catch(() => {});
+    else if (supported) window.speechSynthesis.resume();
     setStatus('playing');
   };
   const changeRate = (next: number) => {
@@ -158,7 +221,11 @@ const LearningAudio = forwardRef<
     // Apply immediately by restarting the current sentence.
     if (stateRef.current.status === 'playing') {
       stateRef.current = { ...stateRef.current, rate: next };
-      speakFrom(stateRef.current.index);
+      if (modeRef.current === 'mp3' && audioRef.current) {
+        audioRef.current.playbackRate = next;
+      } else {
+        speakFrom(stateRef.current.index);
+      }
     }
   };
 
@@ -167,7 +234,7 @@ const LearningAudio = forwardRef<
     queue.length === 0 ? 0 : Math.round(((index + 1) / queue.length) * 100);
   const hasBanglaChunks = queue.some((c) => c.lang === 'bn');
   const banglaVoiceMissing =
-    supported && hasBanglaChunks && !voiceForChunk(voices, 'bn').ok;
+    supported && hasBanglaChunks && doc.id.startsWith('article:') && !voiceForChunk(voices, 'bn').ok;
 
   return (
     <Card className="mb-6">
@@ -187,7 +254,8 @@ const LearningAudio = forwardRef<
             )}
       </p>
 
-      {!supported ? (
+      <audio ref={audioRef} preload="none" className="hidden" aria-hidden="true" />
+      {!supported && !hasBanglaChunks ? (
         <p className="text-sm leading-relaxed text-mist-300" role="note">
           {tr(
             'This browser cannot read aloud. The full transcript is the text below.',

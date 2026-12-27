@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LearningAudio from './LearningAudio';
 import { LanguageProvider } from '../i18n/LanguageContext';
@@ -79,33 +79,41 @@ describe('LearningAudio', () => {
     return onCurrent;
   }
 
-  it('Bangla mode plays chapter-by-chapter in bn-BD and highlights paragraph', () => {
+  it('Bangla mode plays pre-generated MP3 chapter-by-chapter and highlights paragraph', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => btoa('fake-mp3') })));
+    URL.createObjectURL = vi.fn(() => 'blob:bn-audio');
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     const onCurrent = renderAudio('bn');
     fireEvent.click(screen.getByRole('button', { name: /Play|চালান/ }));
-    expect(spoken).toHaveLength(1);
-    expect(spoken[0].lang).toBe('bn-BD');
-    expect(spoken[0].text).toContain('প্রথম');
-    act(() => spoken[0].onend?.());
-    expect(spoken[1].text).toBe('শ্বাস নিন।');
+    const audio = document.querySelector('audio')!;
+    await waitFor(() => expect(audio.getAttribute('src')).toMatch(/^blob:/));
+    expect(play).toHaveBeenCalled();
+    expect(spoken).toHaveLength(0);
+    fireEvent.ended(audio);
+    await waitFor(() => expect(play.mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(onCurrent).toHaveBeenCalledWith('s1:bn:0');
-    // Pause / resume / stop
     fireEvent.click(screen.getByRole('button', { name: /Pause|থামান/ }));
-    expect(synth.pause).toHaveBeenCalled();
+    expect(pause).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Resume|আবার চালান/ }));
-    expect(synth.resume).toHaveBeenCalled();
+    expect(play.mock.calls.length).toBeGreaterThanOrEqual(3);
     fireEvent.click(screen.getByRole('button', { name: /Stop|বন্ধ করুন/ }));
-    expect(synth.cancel).toHaveBeenCalled();
+    play.mockRestore(); pause.mockRestore();
   });
 
-  it('no Bangla voice: honest notice, Bangla never read in English voice', () => {
+  it('no Bangla voice on device: Bangla MP3 still plays, no notice', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => btoa('fake-mp3') })));
+    URL.createObjectURL = vi.fn(() => 'blob:bn-audio');
     synth.getVoices.mockReturnValue([
       { lang: 'en-US', default: true, localService: true },
     ]);
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     renderAudio('bn');
-    expect(screen.getByText(/no Bangla voice|বাংলা ভয়েস নেই/)).toBeTruthy();
+    expect(screen.queryByText(/no Bangla voice|বাংলা ভয়েস নেই/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Play|চালান/ }));
+    await waitFor(() => expect(play).toHaveBeenCalled());
     expect(spoken).toHaveLength(0);
-    expect(screen.getByRole('alert')).toBeTruthy();
+    play.mockRestore();
   });
 
   it('English mode uses en-US', () => {
