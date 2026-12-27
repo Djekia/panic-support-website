@@ -13,6 +13,6 @@
   },
   "precache": {
     "limitBytes": 500000,
-    "reason": "Downloaded on the first visit so that the site works offline. Measured 441 kB after shipping logo-160.png instead of the duplicated 512px logo/icon and dropping install-only icons (maskable/apple-touch/icon-512) from the shell."
+    "reason": "Downloaded on the first visit so that the site works offline. Measured 441 kB after shipping icon-192.png instead of the duplicated 512px logo/icon and dropping install-only icons (maskable/apple-touch/icon-512) from the shell."
   }
 }

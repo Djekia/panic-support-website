@@ -16,14 +16,14 @@ export interface BundleEntryLike {
 
 // Only what the offline shell actually renders. logo.png/icon-512.png
 // are byte-identical 512px images shown at 36-80px, so the shell ships
-// the small logo-160.png instead; install icons (icon-512, maskable,
+// the small icon-192.png instead; install icons (icon-512, maskable,
 // apple-touch) are fetched by the OS/browser at install time and are
 // not precached.
 export const PUBLIC_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/favicon.png',
-  '/logo-160.png',
+  '/icon-192.png',
   '/icon-192.png',
 ] as const;
 

@@ -421,7 +421,7 @@ export function LogoMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' | 'xl' }) 
     size === 'xl' ? 'h-20 w-20' : size === 'lg' ? 'h-16 w-16' : size === 'sm' ? 'h-9 w-9' : 'h-12 w-12';
   return (
     <img
-      src="/logo-160.png"
+      src="/icon-192.png"
       alt=""
       aria-hidden="true"
       className={`${box} shrink-0 object-contain`}

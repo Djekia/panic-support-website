@@ -31,7 +31,7 @@ describe('PWA precache selection', () => {
     expect(assets).toContain('/assets/shared-ccc.js');
     expect(assets).toContain('/assets/index-eee.css');
     expect(assets).toContain('/manifest.webmanifest');
-    expect(assets).toContain('/logo-160.png');
+    expect(assets).toContain('/icon-192.png');
     expect(assets.join(' ')).not.toMatch(/AIChat|mp3/);
     // No duplicate/full-size logo or install-only icons in the shell.
     expect(assets).not.toContain('/logo.png');
