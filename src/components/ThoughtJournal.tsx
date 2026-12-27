@@ -723,7 +723,7 @@ function ThoughtJournalScope() {
                                 key={h}
                                 type="button"
                                 onClick={() => setField(f.key, tr(h, hBn))}
-                                className="rounded-full border border-night-700 bg-night-950/40 px-2.5 py-1 text-[11px] text-mist-500 hover:border-glow-400/40 hover:text-glow-300"
+                                className="inline-flex min-h-11 items-center rounded-full border border-night-700 bg-night-950/40 px-3 py-1.5 text-left text-xs leading-snug text-mist-500 hover:border-glow-400/40 hover:text-glow-300"
                               >
                                 {tr(
                                   `Use prompt: “${h}”`,

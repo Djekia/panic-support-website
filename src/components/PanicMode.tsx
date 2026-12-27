@@ -548,7 +548,7 @@ export default function PanicMode({
               <button
                 type="button"
                 onClick={onQuickExit}
-                className="inline-flex min-h-10 items-center rounded-full border border-night-700/60 px-3 text-xs font-semibold text-mist-300 hover:text-mist-100"
+                className="inline-flex min-h-11 items-center rounded-full border border-night-700/60 px-3 text-xs font-semibold text-mist-300 hover:text-mist-100"
               >
                 {tr('Quick exit', 'দ্রুত বেরিয়ে যান')}
               </button>

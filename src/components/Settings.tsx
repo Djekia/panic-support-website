@@ -2039,7 +2039,7 @@ export default function Settings({
                       key={tpl.id}
                       type="button"
                       onClick={() => setContactMessage(supportMessageText(tpl, language))}
-                      className="rounded-full border border-night-600 px-2.5 py-0.5 text-xs font-medium text-mist-300 hover:border-glow-400/50 hover:text-mist-100"
+                      className="inline-flex min-h-11 items-center rounded-full border border-night-600 px-3 py-1 text-xs font-medium text-mist-300 hover:border-glow-400/50 hover:text-mist-100"
                     >
                       + {supportMessageLabel(tpl, language)}
                     </button>
@@ -2327,7 +2327,7 @@ export default function Settings({
                         onClick={() =>
                           void addPlanStep(tr(suggestion.en, suggestion.bn))
                         }
-                          className="rounded-full border border-night-600 px-2.5 py-1 text-left text-xs font-medium text-mist-300 hover:border-glow-400/50 hover:text-mist-100"
+                          className="inline-flex min-h-11 items-center rounded-full border border-night-600 px-3 py-1 text-left text-xs font-medium text-mist-300 hover:border-glow-400/50 hover:text-mist-100"
                         >
                           + {tr(suggestion.en, suggestion.bn)}
                         </button>

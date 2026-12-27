@@ -207,7 +207,7 @@ export function EmergencyQuickActions({
   })();
 
   const pillClass =
-    'flex min-h-11 items-center justify-center gap-1 rounded-full px-1.5 text-[11px] font-semibold transition-colors';
+    'flex min-h-11 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold transition-colors';
   const dialerNote = tr(
     'Opens your dialer/message app — you press call/send there.',
     'আপনার ডায়ালার/মেসেজ অ্যাপ খুলবে — সেখানে কল/পাঠান চাপুন।',
@@ -215,7 +215,7 @@ export function EmergencyQuickActions({
 
   return (
     <section aria-label={tr('Emergency quick actions', 'জরুরি দ্রুত পদক্ষেপ')}>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
         {primary ? (
           <>
             <a
@@ -225,7 +225,7 @@ export function EmergencyQuickActions({
                 `Call ${primary.name} (opens your dialer)`,
                 `${primary.name}-কে কল করুন (ডায়ালার খুলবে)`,
               )}
-              className={`${pillClass} min-w-0 flex-1 bg-rosesoft-300/25 text-mist-50 hover:bg-rosesoft-300/35`}
+              className={`${pillClass} min-w-0 flex-1 basis-full bg-rosesoft-300/25 text-mist-50 hover:bg-rosesoft-300/35`}
             >
               <IconPhone className="h-3.5 w-3.5 shrink-0" />
               <span className="min-w-0 truncate">
@@ -240,7 +240,7 @@ export function EmergencyQuickActions({
                 `Message ${primary.name} (opens your message app; also tries email to your trusted contacts)`,
                 `${primary.name}-কে মেসেজ করুন (মেসেজ অ্যাপ খুলবে; বিশ্বস্ত মানুষদের ইমেইলও চেষ্টা করা হবে)`,
               )}
-              className={`${pillClass} shrink-0 border border-rosesoft-300/40 text-mist-50 hover:bg-rosesoft-300/20`}
+              className={`${pillClass} min-w-0 flex-1 border border-rosesoft-300/40 text-mist-50 hover:bg-rosesoft-300/20`}
             >
               <IconMessage className="h-3.5 w-3.5 shrink-0" />
               {tr('Message', 'মেসেজ')}
@@ -250,7 +250,7 @@ export function EmergencyQuickActions({
           <button
             type="button"
             onClick={onAddContact ?? onMoreOptions}
-            className={`${pillClass} min-w-0 flex-1 bg-rosesoft-300/25 text-mist-50 hover:bg-rosesoft-300/35`}
+            className={`${pillClass} min-w-0 flex-1 basis-full bg-rosesoft-300/25 text-mist-50 hover:bg-rosesoft-300/35`}
           >
             <IconPhone className="h-3.5 w-3.5 shrink-0" />
             <span className="min-w-0 truncate">
