@@ -233,6 +233,30 @@ describe('clearLocalData', () => {
     expect(localStorage.getItem('psw_openrouter_key')).toBeNull();
     await expect(readLocalCheckIns('user-a')).resolves.toHaveLength(1);
   });
+
+  it('panic intent is session-only: never exported, cleared on wipe and logout', async () => {
+    const store = LOCAL_STORES.find((s) => s.id === 'panicIntent');
+    expect(store).toMatchObject({
+      kind: 'session-only',
+      exportable: false,
+      clearOnWipe: true,
+      clearOnLogout: true,
+    });
+    expect(store?.key(null)).toBe('psw_panic_intent');
+    expect(store?.key('user-a')).toBe('psw_panic_intent');
+
+    sessionStorage.setItem('psw_panic_intent', '1');
+    await expect(exportLocalData(null)).resolves.not.toHaveProperty(
+      'panicIntent',
+    );
+    // Guest delete-all clears the guest's own tab flag.
+    await clearLocalData(null, { reason: 'wipe' });
+    expect(sessionStorage.getItem('psw_panic_intent')).toBeNull();
+
+    sessionStorage.setItem('psw_panic_intent', '1');
+    await clearLocalData('user-a', { reason: 'logout' });
+    expect(sessionStorage.getItem('psw_panic_intent')).toBeNull();
+  });
 });
 
 describe('local export/import', () => {

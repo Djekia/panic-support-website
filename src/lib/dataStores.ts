@@ -152,13 +152,20 @@ export type LocalStoreKind =
   | 'boolean'
   | 'active-slot'
   | 'secret-never-export'
-  | 'device-only';
+  | 'device-only'
+  // sessionStorage flag (tab-scoped, dies with the tab): registered
+  // so wipe/logout clear it, never exported or imported.
+  | 'session-only';
 
 export interface LocalStore {
   /** Stable id used in the export file's `local` section. */
   id: string;
   kind: LocalStoreKind;
-  /** localStorage key for a scope, or null when not a plain key. */
+  /**
+   * Storage key for a scope, or null when not a plain key.
+   * localStorage, except 'session-only' stores, which live in
+   * sessionStorage.
+   */
   key: (scope: DataScope) => string | null;
   /** Include the value in exports (secrets and caches: no). */
   exportable: boolean;
@@ -603,6 +610,21 @@ export const LOCAL_STORES: readonly LocalStore[] = [
     clearOnWipe: true,
     clearOnLogout: false,
   },
+  {
+    // Guest Calm-space intent (App.tsx): sessionStorage '1' so a
+    // reload (incl. offline) returns to Calm space; closing the tab
+    // clears it. Transient UI state, not user data: never exported
+    // or imported (a backup must not reopen Calm space), and cleared
+    // on wipe/logout so delete-all or sign-out on a shared device
+    // leaves no trace that Calm space was open. Unscoped: the flag
+    // belongs to the tab, not to an account.
+    id: 'panicIntent',
+    kind: 'session-only',
+    key: () => 'psw_panic_intent',
+    exportable: false,
+    clearOnWipe: true,
+    clearOnLogout: true,
+  },
 ];
 
 /** Legacy/plaintext keys that must never survive a wipe or logout. */
@@ -748,6 +770,7 @@ export async function clearLocalData(
     // retained-on-logout posture.
     scopedKey('psw_adaptive_feedback', scope),
   ];
+  const sessionKeys: string[] = [];
   for (const store of LOCAL_STORES) {
     const clear = reason === 'wipe' ? store.clearOnWipe : store.clearOnLogout;
     if (!clear) continue;
@@ -766,6 +789,11 @@ export async function clearLocalData(
     }
     const k = store.key(scope);
     if (k) keys.push(k);
+    // Session-only stores live in sessionStorage; the localStorage
+    // removal above only sweeps a stray copy. Unlike device-only
+    // stores, a guest wipe clears them: the panic intent is the
+    // guest's own tab state, not device security bookkeeping.
+    if (store.kind === 'session-only' && k) sessionKeys.push(k);
     // Active-slot stores also have a working copy in the unscoped key
     // while this scope is active.
     if (store.kind === 'active-slot' || store.kind === 'secret-never-export') {
@@ -818,6 +846,11 @@ export async function clearLocalData(
       /* module unavailable: slot removal below still applies */
     });
   removeKeys(keys);
+  try {
+    for (const k of sessionKeys) sessionStorage.removeItem(k);
+  } catch {
+    /* storage unavailable */
+  }
   await clearMemoryCaches(scope, reason);
   if (reason === 'wipe') {
     // Delete encryption keys whose ciphertext is now fully gone
