@@ -40,8 +40,8 @@ jobs:
       - name: Build
         run: npx vite build
 
-  - name: Check bundle size
-    run: npm run check:bundle
+        - name: Check bundle size
+          run: npm run check:bundle
 
   firestore-rules:
     name: Firestore rules tests
