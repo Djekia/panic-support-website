@@ -338,6 +338,34 @@ function Shell() {
     };
   }, [user]);
 
+  // Signed-in coping-feedback sync: pull the account copy and
+  // flush queued rating writes; retry on reconnect. Guest ratings
+  // are never adopted into the account (see lib/copingFeedback).
+  // Failure (offline / rules not published yet) keeps the encrypted
+  // local ratings working and the queue retrying.
+  useEffect(() => {
+    if (!user || needsEmailVerification(user)) return;
+    const uid = user.uid;
+    let retryTimer: number | undefined;
+    const run = () => {
+      void import('./lib/copingFeedback')
+        .then((m) => m.syncCopingFeedbackWithCloud(uid))
+        .then(({ remaining }) => {
+          if (remaining > 0) {
+            window.clearTimeout(retryTimer);
+            retryTimer = window.setTimeout(run, 15000);
+          }
+        })
+        .catch(() => {});
+    };
+    run();
+    window.addEventListener('online', run);
+    return () => {
+      window.removeEventListener('online', run);
+      window.clearTimeout(retryTimer);
+    };
+  }, [user]);
+
   useEffect(() => {
     const handleEmergencyAlert = () => {
       setShowEmergencyAlert(true);
