@@ -106,6 +106,12 @@ function wantsPanicDeepLink(): boolean {
   }
 }
 
+const PANIC_INTENT_KEY = 'psw_panic_intent';
+
+function readPanicIntent(): boolean {
+  try { return sessionStorage.getItem(PANIC_INTENT_KEY) === '1'; } catch { return false; }
+}
+
 function isShareLocation(): boolean {
   try {
     return window.location.hash.startsWith('#share=');
@@ -126,7 +132,7 @@ function Shell() {
   const [screenAnnouncement, setScreenAnnouncement] = useState('');
   const mainRef = useRef<HTMLElement>(null);
   const prevScreenRef = useRef<string | null>(null);
-  const [guestPanicOpen, setGuestPanicOpen] = useState(wantsPanicDeepLink);
+  const [guestPanicOpen, setGuestPanicOpen] = useState(() => wantsPanicDeepLink() || readPanicIntent());
   // Guest mode: the full shell without an account (Panic Mode,
   // breathing/grounding, games, helplines, hospitals, learning, chat,
   // local contacts, basic settings). Account-only screens show a
@@ -164,6 +170,16 @@ function Shell() {
     if (url.hash === '#panic') url.hash = '';
     window.history.replaceState({}, '', url);
   }, []);
+
+  // Reload (incl. offline) while Calm space is open returns to Calm
+  // space, not Home: the deep-link param is cleaned above, so persist
+  // the intent for this tab session only. Closing clears it.
+  useEffect(() => {
+    try {
+      if (guestPanicOpen) sessionStorage.setItem(PANIC_INTENT_KEY, '1');
+      else sessionStorage.removeItem(PANIC_INTENT_KEY);
+    } catch { /* private mode: deep link still works for this load */ }
+  }, [guestPanicOpen]);
 
   useEffect(() => {
     const onLockNow = () => setPinLocked(hasPin());
