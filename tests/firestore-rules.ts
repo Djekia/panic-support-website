@@ -954,4 +954,235 @@ describe('moderators/{email} and moderator powers', () => {
     await assertFails(getDoc(doc(modDb, 'moderators', OTHER_MOD_EMAIL)));
     await assertFails(getDocs(collection(modDb, 'moderators')));
   });
+
+  it('enforces immutable audit log with role-scoped reads (#382)', async () => {
+    await seedModerators(MOD_EMAIL, OTHER_MOD_EMAIL);
+    const otherModDb = dbOf(
+      testEnv.authenticatedContext('other-mod-uid', {
+        email: OTHER_MOD_EMAIL,
+        email_verified: true,
+        firebase: { sign_in_provider: 'password' },
+      }),
+    );
+
+    const modAudit = {
+      actorUid: MOD_UID,
+      actorRole: 'moderator',
+      actorEmailHash: 'hash-mod-1',
+      action: 'content.update',
+      targetType: 'siteContent',
+      targetId: 'note1',
+      targetLabel: 'Note 1',
+      timestamp: 100,
+      version: 2,
+      diffSummary: [{ field: 'title', before: 'A', after: 'B' }],
+    };
+
+    const modDb = moderatorDb();
+    await assertSucceeds(setDoc(doc(modDb, 'adminAuditLog', 'a1'), modAudit));
+    // Directory review creation is audited too (#383 fix)
+    const { version: _v, ...modAuditNoVersion } = modAudit;
+    await assertSucceeds(
+      setDoc(doc(modDb, 'adminAuditLog', 'a-review-create'), {
+        ...modAuditNoVersion,
+        action: 'directory.review_create',
+        targetType: 'directoryReview',
+        targetId: 'r1',
+      }),
+    );
+    // Moderator cannot forge admin role or moderator-management actions
+    await assertFails(
+      setDoc(doc(modDb, 'adminAuditLog', 'a-forge'), {
+        ...modAudit,
+        actorRole: 'admin',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(modDb, 'adminAuditLog', 'a-mod-action'), {
+        ...modAudit,
+        action: 'moderator.appoint',
+      }),
+    );
+    // Moderator reads own audit entry, not another moderator's
+    await assertSucceeds(getDoc(doc(modDb, 'adminAuditLog', 'a1')));
+    await assertFails(getDoc(doc(otherModDb, 'adminAuditLog', 'a1')));
+    await assertFails(getDocs(collection(otherModDb, 'adminAuditLog')));
+    // Admin reads all
+    await assertSucceeds(getDoc(doc(adminDb(), 'adminAuditLog', 'a1')));
+    // Nobody (not even admin) can update or delete audit entries
+    await assertFails(updateDoc(doc(adminDb(), 'adminAuditLog', 'a1'), { targetLabel: 'X' }));
+    await assertFails(deleteDoc(doc(adminDb(), 'adminAuditLog', 'a1')));
+    await assertFails(deleteDoc(doc(modDb, 'adminAuditLog', 'a1')));
+    // Regular users cannot read or create audit entries
+    await assertFails(getDoc(doc(verifiedDb(ALICE), 'adminAuditLog', 'a1')));
+    await assertFails(
+      setDoc(doc(verifiedDb(ALICE), 'adminAuditLog', 'a-alice'), {
+        ...modAudit,
+        actorUid: ALICE,
+      }),
+    );
+  });
+
+  it('enforces immutable siteContent version snapshots (#382)', async () => {
+    await seedModerators(MOD_EMAIL);
+    const ver = {
+      version: 1,
+      snapshot: {
+        section: 'practice',
+        title: 'Breath',
+        subtitle: '',
+        body: 'In 4 out 6',
+        reference: '',
+        sourceUrl: '',
+        published: true,
+      },
+      savedAt: 100,
+      savedBy: MOD_UID,
+      savedByRole: 'moderator',
+      savedByEmailHash: 'hash-mod-1',
+      reason: 'create',
+    };
+    const modDb = moderatorDb();
+    await assertSucceeds(
+      setDoc(doc(modDb, 'siteContent', 'note1', 'versions', 'v1'), ver),
+    );
+    await assertSucceeds(
+      getDoc(doc(adminDb(), 'siteContent', 'note1', 'versions', 'v1')),
+    );
+    // Moderator cannot stamp themselves 'admin' in version history
+    await assertFails(
+      setDoc(doc(modDb, 'siteContent', 'note1', 'versions', 'v2'), {
+        ...ver,
+        version: 2,
+        savedByRole: 'admin',
+      }),
+    );
+    // Doc id must match the version field (no v999 holding version 2)
+    await assertFails(
+      setDoc(doc(modDb, 'siteContent', 'note1', 'versions', 'v999'), {
+        ...ver,
+        version: 2,
+      }),
+    );
+    // savedBy must be the caller (legacy baseline is stamped by the
+    // editor capturing it, never by the original author)
+    await assertFails(
+      setDoc(doc(modDb, 'siteContent', 'note1', 'versions', 'v2'), {
+        ...ver,
+        version: 2,
+        savedBy: 'someone-else',
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(adminDb(), 'siteContent', 'note1', 'versions', 'v1'), {
+        reason: 'update',
+      }),
+    );
+    await assertFails(
+      deleteDoc(doc(adminDb(), 'siteContent', 'note1', 'versions', 'v1')),
+    );
+    await assertFails(
+      getDoc(doc(verifiedDb(ALICE), 'siteContent', 'note1', 'versions', 'v1')),
+    );
+  });
+
+  it('restricts directoryReviews and directoryOverrides writes to admin/moderator (#383)', async () => {
+    await seedModerators(MOD_EMAIL);
+    const snap = {
+      name: 'National Emergency Service 999',
+      phone: '999',
+      sourceName: 'BD Gov',
+      sourceUrl: 'https://jaintiapur.sylhet.gov.bd/pages/static-pages/6a358d2850a67beec2126b1b',
+      verifiedOn: '2026-12-26',
+      verifiedBy: 'maintainer-manual-check',
+      verificationMethod: 'official-list',
+    };
+    const review = {
+      entryKind: 'helpline',
+      entryId: 'bd-999',
+      entryLabel: 'National Emergency Service 999',
+      reason: 'stale',
+      status: 'pending',
+      verifiedSnapshot: snap,
+      proposedSnapshot: { ...snap, verifiedOn: '2026-12-27' },
+      diffFields: [],
+      note: '',
+      createdAt: 100,
+      updatedAt: 100,
+      createdBy: MOD_UID,
+      reviewedBy: '',
+      reviewedAt: 0,
+    };
+    const override = {
+      entryKind: 'helpline',
+      entryId: 'bd-999',
+      phone: '999',
+      sourceName: 'BD Gov',
+      sourceUrl: 'https://jaintiapur.sylhet.gov.bd/pages/static-pages/6a358d2850a67beec2126b1b',
+      verifiedOn: '2026-12-27',
+      verifiedBy: 'maintainer-manual-check',
+      verificationMethod: 'official-list',
+      updatedAt: 200,
+      updatedBy: MOD_UID,
+    };
+
+    const modDb = moderatorDb();
+    await assertSucceeds(setDoc(doc(modDb, 'directoryReviews', 'r1'), review));
+    await assertSucceeds(setDoc(doc(modDb, 'directoryOverrides', 'helpline-bd-999'), override));
+    await assertSucceeds(getDoc(doc(verifiedDb(ALICE), 'directoryOverrides', 'helpline-bd-999')));
+    // Regular user denied review read/write and override write
+    await assertFails(getDoc(doc(verifiedDb(ALICE), 'directoryReviews', 'r1')));
+    await assertFails(setDoc(doc(verifiedDb(ALICE), 'directoryReviews', 'r2'), { ...review, createdBy: ALICE }));
+    await assertFails(setDoc(doc(verifiedDb(ALICE), 'directoryOverrides', 'helpline-bd-999'), { ...override, updatedBy: ALICE }));
+    // Resolve is the only update: snapshots/identity pinned,
+    // reviewer bound to the caller, decision cannot be rewritten.
+    const resolved = {
+      ...review,
+      status: 'approved',
+      note: 'checked',
+      updatedAt: 200,
+      reviewedBy: MOD_UID,
+      reviewedAt: 200,
+    };
+    await assertFails(
+      setDoc(doc(modDb, 'directoryReviews', 'r1'), {
+        ...resolved,
+        proposedSnapshot: { ...snap, phone: '01000000000' },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(modDb, 'directoryReviews', 'r1'), {
+        ...resolved,
+        reviewedBy: 'someone-else',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(modDb, 'directoryReviews', 'r1'), {
+        ...review,
+        updatedAt: 200,
+      }),
+    );
+    await assertSucceeds(setDoc(doc(modDb, 'directoryReviews', 'r1'), resolved));
+    // Resolved review cannot be reset to pending or re-decided
+    await assertFails(
+      setDoc(doc(modDb, 'directoryReviews', 'r1'), { ...review, updatedAt: 300 }),
+    );
+    await assertFails(
+      setDoc(doc(modDb, 'directoryReviews', 'r1'), {
+        ...resolved,
+        status: 'rejected',
+        updatedAt: 300,
+        reviewedAt: 300,
+      }),
+    );
+    // Creating an already-resolved review is denied
+    await assertFails(
+      setDoc(doc(modDb, 'directoryReviews', 'r3'), resolved),
+    );
+    // Moderator cannot delete reviews/overrides; admin can
+    await assertFails(deleteDoc(doc(modDb, 'directoryReviews', 'r1')));
+    await assertFails(deleteDoc(doc(modDb, 'directoryOverrides', 'helpline-bd-999')));
+    await assertSucceeds(deleteDoc(doc(adminDb(), 'directoryReviews', 'r1')));
+    await assertSucceeds(deleteDoc(doc(adminDb(), 'directoryOverrides', 'helpline-bd-999')));
+  });
 });
