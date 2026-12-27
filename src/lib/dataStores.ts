@@ -361,25 +361,6 @@ export const LOCAL_STORES: readonly LocalStore[] = [
     clearOnLogout: true,
   },
   {
-    // Opaque clinician share packet metadata + revoked UUIDs (#387):
-    // zero health content, zero encryption keys, never exported, cleared
-    // on wipe and logout so delete-all leaves no trace.
-    id: 'sharePacketsMeta',
-    kind: 'device-only',
-    key: always('psw_share_packets_v1'),
-    exportable: false,
-    clearOnWipe: true,
-    clearOnLogout: true,
-  },
-  {
-    id: 'shareRevokedIds',
-    kind: 'device-only',
-    key: always('psw_share_revoked_v1'),
-    exportable: false,
-    clearOnWipe: true,
-    clearOnLogout: true,
-  },
-  {
     // Coping feedback (lib/copingFeedback.ts): the single canonical
     // "did this help?" store — before/after distress ratings plus
     // Panic Mode adaptive helped taps and migrated legacy counts,
@@ -407,6 +388,17 @@ export const LOCAL_STORES: readonly LocalStore[] = [
     id: 'calmSetup',
     kind: 'json',
     key: guestBase('psw_calm_setup'),
+    exportable: true,
+    clearOnWipe: true,
+    clearOnLogout: true,
+  },
+  {
+    // Care-partner one-pager draft (lib/shareCard.ts): device-local
+    // only, never uploaded; guest keeps the base key, signed-in
+    // copies are `<base>_<uid>` so accounts never see each other's.
+    id: 'carePartnerCard',
+    kind: 'json',
+    key: guestBase('psw_care_partner_card'),
     exportable: true,
     clearOnWipe: true,
     clearOnLogout: true,
