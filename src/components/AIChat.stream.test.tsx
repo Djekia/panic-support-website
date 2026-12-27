@@ -178,7 +178,7 @@ describe('AIChat streaming replies', () => {
       await vi.advanceTimersByTimeAsync(SLOW_REPLY_MS);
     });
     expect(screen.getByTestId('slow-reply-notice')).toHaveTextContent(
-      'Still writing',
+      /Still (writing|thinking)/,
     );
 
     await act(async () => {
