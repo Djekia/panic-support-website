@@ -46,4 +46,11 @@ describe('pre-generated Bangla audio files', () => {
       });
     }
   });
+  it('hosting CSP allows blob: media (player decodes .mp3.b64 into a blob URL)', () => {
+    const cwd = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    const firebase = readFileSync(join(cwd, 'firebase.json'), 'utf8');
+    const mediaSrc = firebase.match(/media-src[^;"]*/)?.[0] ?? '';
+    expect(mediaSrc).toContain('blob:');
+  });
+
 });
