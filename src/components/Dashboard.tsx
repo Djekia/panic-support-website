@@ -606,7 +606,7 @@ export default function Dashboard({
               const content = (
                 <>
                   <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-keep text-[10px] font-semibold uppercase tracking-[0.08em] text-mist-300 sm:text-[11px] sm:tracking-[0.14em]">
+                    <span className="min-w-0 break-keep text-[11px] font-semibold uppercase tracking-[0.08em] text-mist-300 sm:text-[11px] sm:tracking-[0.14em]">
                       {tile.label}
                     </span>
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-night-950/30 text-glow-300">

@@ -93,7 +93,28 @@ export function nextStickToBottom(opts: {
   now: number;
   wasSticking: boolean;
 }): boolean {
-  if (isNearBottom(opts.metrics)) return true;
+  // Guard first: a programmatic scroll AWAY from the bottom (crisis
+  // reply top-anchor) starts near the bottom, and those first events
+  // must not re-stick. A genuine gesture cancels the guard, so a
+  // reader scrolling to the bottom themselves still re-sticks.
   if (opts.now < opts.programmaticUntil) return opts.wasSticking;
+  if (isNearBottom(opts.metrics)) return true;
   return false;
+}
+
+/**
+ * Where to scroll when a crisis reply lands. The 999 / Kaan Pete Roi
+ * lead sits at the TOP of a tall crisis bubble, so bottom-anchoring
+ * (normal chat behaviour) scrolls exactly that part off a phone
+ * screen. If the bubble is taller than the visible transcript, anchor
+ * to its top instead; short replies keep bottom behaviour (null).
+ * `bubbleTop` is the bubble's offset within the scrollable content.
+ */
+export function crisisReplyScrollTop(opts: {
+  bubbleTop: number;
+  bubbleHeight: number;
+  clientHeight: number;
+}): number | null {
+  if (opts.bubbleHeight <= opts.clientHeight) return null;
+  return Math.max(0, opts.bubbleTop - 8);
 }

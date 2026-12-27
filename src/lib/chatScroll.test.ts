@@ -8,6 +8,7 @@ import {
   PROGRAMMATIC_SCROLL_GUARD_MS,
   scrollBehavior,
   scrollContainerToBottom,
+  crisisReplyScrollTop,
 } from './chatScroll';
 
 describe('isNearBottom', () => {
@@ -108,6 +109,17 @@ describe('nextStickToBottom', () => {
     ).toBe(false);
   });
 
+  it('does not re-stick during a programmatic scroll away from the bottom', () => {
+    expect(
+      nextStickToBottom({
+        metrics: atBottom,
+        programmaticUntil: 2000,
+        now: 1200,
+        wasSticking: false,
+      }),
+    ).toBe(false);
+  });
+
   it('re-sticks on reaching the bottom', () => {
     expect(
       nextStickToBottom({
@@ -117,5 +129,25 @@ describe('nextStickToBottom', () => {
         wasSticking: false,
       }),
     ).toBe(true);
+  });
+});
+
+describe('crisisReplyScrollTop', () => {
+  it('anchors a taller-than-viewport crisis bubble to its top', () => {
+    expect(
+      crisisReplyScrollTop({ bubbleTop: 1200, bubbleHeight: 700, clientHeight: 430 }),
+    ).toBe(1192);
+  });
+
+  it('keeps bottom behaviour for a short reply', () => {
+    expect(
+      crisisReplyScrollTop({ bubbleTop: 1200, bubbleHeight: 300, clientHeight: 430 }),
+    ).toBeNull();
+  });
+
+  it('never returns a negative scroll position', () => {
+    expect(
+      crisisReplyScrollTop({ bubbleTop: 4, bubbleHeight: 700, clientHeight: 430 }),
+    ).toBe(0);
   });
 });

@@ -66,10 +66,12 @@ import {
 } from '../lib/trustedContacts';
 import { generateLocalCbtReply } from '../lib/localCbtCoach';
 import {
+  crisisReplyScrollTop,
   decideScrollAction,
   nextStickToBottom,
   prefersReducedMotion,
   PROGRAMMATIC_SCROLL_GUARD_MS,
+  scrollBehavior,
   scrollContainerToBottom,
 } from '../lib/chatScroll';
 import { pickVoice, speakInSentences } from '../lib/speech';
@@ -616,6 +618,7 @@ const ChatMessageBubble = memo(function ChatMessageBubble({
   const m = message;
   return (
     <div
+      data-message-id={m.id}
       className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
     >
       <div
@@ -930,10 +933,54 @@ export default function AIChat({
     const grew = count > prevMessageCountRef.current;
     prevMessageCountRef.current = count;
 
+    // A tall crisis reply anchors to its TOP, not the bottom: the
+    // 999 / Kaan Pete Roi lead is the first line, and bottom-
+    // anchoring scrolls it off a phone screen (audit 2026-12-28).
+    // The reply can also be saved before the user's own message is,
+    // so the crisis text may only exist as pendingUserText here.
+    const last = sortedMessages[count - 1];
+    const prevUser = [...sortedMessages]
+      .slice(0, -1)
+      .reverse()
+      .find((m) => m.role === 'user');
+    const crisisText = prevUser?.content ?? pendingUserText ?? '';
+    const crisisReply =
+      last?.role === 'assistant' &&
+      (isCrisisMessage(crisisText) || isPhysicalSymptomMessage(crisisText));
+    const anchorCrisisReplyTop = (): boolean => {
+      if (!crisisReply || !last) return false;
+      const bubble = [...el.querySelectorAll('[data-message-id]')].find(
+        (node) => (node as HTMLElement).dataset.messageId === last.id,
+      ) as HTMLElement | undefined;
+      const top = bubble
+        ? crisisReplyScrollTop({
+            bubbleTop:
+              el.scrollTop +
+              bubble.getBoundingClientRect().top -
+              el.getBoundingClientRect().top,
+            bubbleHeight: bubble.offsetHeight,
+            clientHeight: el.clientHeight,
+          })
+        : null;
+      if (top === null) return false;
+      // Reader starts at the crisis lead; unstick so streaming /
+      // resize re-stick does not yank them to the bottom, and offer
+      // the pill as the way down.
+      stickToBottomRef.current = false;
+      programmaticScrollUntilRef.current =
+        Date.now() + PROGRAMMATIC_SCROLL_GUARD_MS;
+      el.scrollTo({ top, behavior: scrollBehavior(prefersReducedMotion()) });
+      setShowNewMessagePill(true);
+      return true;
+    };
+
     if (!didInitialScrollRef.current) {
       if (count > 0) {
         didInitialScrollRef.current = true;
-        el.scrollTop = el.scrollHeight; // instant on first load
+        // Instant on first load — unless the last reply is a tall
+        // crisis reply (both messages can land in one render), whose
+        // top carries the 999 lead.
+        if (!anchorCrisisReplyTop()) el.scrollTop = el.scrollHeight;
       }
       return;
     }
@@ -944,11 +991,34 @@ export default function AIChat({
     if (!grew && !pendingUserText && !sending) return;
     if (!grew && !ownMessage) return; // typing indicator alone: no yank
 
+    // Offline replies can save before the user's message does; when
+    // that user message then lands after a crisis reply, do not yank
+    // the reader from the reply's top (999 lead) to the bottom.
+    if (
+      grew &&
+      lastRole === 'user' &&
+      sortedMessages[count - 2]?.role === 'assistant' &&
+      (isCrisisMessage(sortedMessages[count - 1]?.content ?? '') ||
+        isPhysicalSymptomMessage(sortedMessages[count - 1]?.content ?? ''))
+    ) {
+      return;
+    }
+
     const action = decideScrollAction({
       ownMessage,
       wasNearBottom: stickToBottomRef.current,
     });
     if (action === 'scroll') {
+      if (grew && crisisReply) {
+        requestAnimationFrame(() => {
+          if (!anchorCrisisReplyTop()) {
+            stickToBottomRef.current = true;
+            setShowNewMessagePill(false);
+            scrollToBottomGuarded();
+          }
+        });
+        return;
+      }
       stickToBottomRef.current = true;
       setShowNewMessagePill(false);
       // Next frame, after the new bubble has laid out.

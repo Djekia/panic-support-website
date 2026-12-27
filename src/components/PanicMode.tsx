@@ -512,8 +512,11 @@ export default function PanicMode({
     >
       <div className="ambient" aria-hidden="true" />
       <div className="relative mx-auto max-w-4xl px-4 pt-6 pb-16 sm:px-6 lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div>
+        {/* Row at every width: stacking left the lone close button
+            stranded under the title on phones (guest Calm space has no
+            Reach button beside it). */}
+        <div className="mb-5 flex flex-row items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0 flex-1">
             {!setup.discreet && (
               <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-glow-300">
                 {t('panic.youAreHere')}
@@ -533,7 +536,7 @@ export default function PanicMode({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex shrink-0 items-center gap-2">
             {onReachSomeone && (
               <button
                 type="button"
