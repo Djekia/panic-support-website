@@ -687,6 +687,10 @@ export default function PanicMode({
                   scope={canUsePersonalCard && user ? user.uid : null}
                   onOpenTool={(tool) => setFocusTool(tool)}
                   hideMobileTopEmergency
+                  suppressedFeedbackIds={promptedTechniques.current}
+                  onFeedbackGiven={(id) =>
+                    promptedTechniques.current.add(id)
+                  }
                 />
               </Suspense>
             </Card>
