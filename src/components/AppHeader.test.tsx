@@ -139,6 +139,17 @@ describe('AppHeader', () => {
     expect(onEmergency).toHaveBeenCalledTimes(1);
   });
 
+  it('long Bangla title wraps instead of truncating at phone width', () => {
+    renderHeader({
+      title: 'আমার শান্ত পরিকল্পনা',
+      onPanic: () => undefined,
+      onEmergency: () => undefined,
+    });
+    const title = screen.getByText('আমার শান্ত পরিকল্পনা');
+    expect(title.className).toContain('line-clamp-2');
+    expect(title.className).not.toContain('truncate');
+  });
+
   it('public variant shows the logo and toggles, no title or crisis buttons', () => {
     renderHeader({ variant: 'public' });
     expect(screen.getByText('Panic Support')).toBeInTheDocument();

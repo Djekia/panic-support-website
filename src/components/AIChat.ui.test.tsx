@@ -358,15 +358,27 @@ describe('AIChat transcript and model selector', () => {
 
   it('emphasises the panic bar when the typed message reads as a crisis', () => {
     render(<AIChat onSettings={() => undefined} />);
-    expect(screen.getByTestId('panic-shortcut-bar')).not.toHaveTextContent(
-      /face this alone/,
-    );
+    const bar = screen.getByTestId('panic-shortcut-bar');
+    expect(bar).not.toHaveTextContent(/face this alone/);
+    expect(
+      within(bar).queryByRole('link', { name: /Kaan Pete Roi/ }),
+    ).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Chat message'), {
       target: { value: 'I want to die' },
     });
-    expect(screen.getByTestId('panic-shortcut-bar')).toHaveTextContent(
-      /face this alone/,
-    );
+    expect(bar).toHaveTextContent(/face this alone/);
+    // Kaan Pete Roi sits in the always-visible bar (first viewport
+    // on a phone), after 999, with its real hours — not only inside
+    // the scrollable crisis reply.
+    const call999 = within(bar).getByRole('link', { name: /Call 999/ });
+    const kaan = within(bar).getByRole('link', {
+      name: /Kaan Pete Roi 09612-119911 \(daily 3pm–3am, not 24\/7; normal call charge may apply\)/,
+    });
+    expect(kaan).toHaveAttribute('href', 'tel:09612119911');
+    expect(kaan).toHaveTextContent('Kaan Pete Roi 09612-119911');
+    expect(
+      call999.compareDocumentPosition(kaan) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('answers with the offline guide immediately when the browser is offline', async () => {

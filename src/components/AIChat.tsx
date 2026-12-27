@@ -363,10 +363,16 @@ export function PanicShortcutBar({
     >
       <div className="mx-auto w-full max-w-[56rem]">
         {crisisEmphasis && (
-          <p className="mb-1 text-[12px] font-semibold leading-snug text-rosesoft-300">
+          /* Phone: heading is sr-only — the 999/Kaan pills below
+             say it, and the transcript keeps >=65% of the viewport
+             (505px/800px visible heading -> ~525px). The
+             not-a-therapist line above stays visible. */
+          <p className="mb-1 text-[12px] font-semibold leading-snug text-rosesoft-300 max-sm:sr-only">
             {tr(
               "You don't have to face this alone — reach a person now:",
-              'এটি একা সামলাতে হবে না — এখনই একজন মানুষের কাছে পৌঁছান:',
+              // Shorter BN so it stays one line at 360px and the
+              // transcript keeps the height the Kaan pill needs.
+              'একা সামলাতে হবে না — এখনই কারো কাছে পৌঁছান:',
             )}
           </p>
         )}
@@ -458,6 +464,31 @@ export function PanicShortcutBar({
             </span>
           </button>
         </div>
+
+        {crisisEmphasis && (
+          /* Kaan Pete Roi in the always-visible bar, below the 999
+             row: the crisis reply text alone can scroll it out of
+             the first viewport on a phone. Full-width pill so the
+             name, number and real hours fit 360px in EN and BN
+             without truncating; the aria-label carries the
+             not-24/7 / call-charge caveat. */
+          <a
+            href="tel:09612119911"
+            aria-label={tr(
+              'Call Kaan Pete Roi 09612-119911 (daily 3pm–3am, not 24/7; normal call charge may apply)',
+              'কান পেতে রই 09612-119911-এ কল করুন (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)',
+            )}
+            className="mt-1 flex min-h-11 w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0 rounded-full border border-glow-400/40 bg-glow-500/15 px-3 py-1 text-center text-[13px] font-semibold leading-snug text-glow-300 hover:bg-glow-500/25"
+          >
+            <IconPhone className="h-4 w-4 shrink-0" />
+            <span>
+              {tr(
+                'Kaan Pete Roi 09612-119911 · daily 3pm–3am',
+                'কান পেতে রই 09612-119911 · বিকেল ৩টা–রাত ৩টা',
+              )}
+            </span>
+          </a>
+        )}
 
         {breathingOpen && (
           <div
@@ -1900,7 +1931,10 @@ export default function AIChat({
               the Info button (1 tap, copy unchanged) instead of an
               always-open card crowding out the conversation. */}
           <div
-            className="relative z-20 border-b border-night-700/70 px-1.5 py-0.5 sm:px-3 sm:py-1.5"
+            // Crisis on a phone: the model toolbar steps aside so the
+            // Kaan Pete Roi pill in the shortcut bar does not shrink
+            // the transcript. Desktop keeps the toolbar.
+            className={`relative z-20 border-b border-night-700/70 px-1.5 py-0.5 sm:px-3 sm:py-1.5 ${crisisEmphasis ? 'max-sm:hidden' : ''}`}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && showChatInfo) {
                 setShowChatInfo(false);
@@ -2461,10 +2495,17 @@ export default function AIChat({
             data-testid="chat-not-professional-care"
             className="mx-auto w-full max-w-[56rem] px-3 pt-1.5 text-center text-[11px] leading-snug text-mist-500"
           >
-            {tr(
-              'Self-help companion — not a therapist, doctor, or emergency service. It cannot diagnose or treat you. In danger, call 999 first.',
-              'সেলফ-হেল্প সঙ্গী — থেরাপিস্ট, ডাক্তার বা জরুরি সেবা নয়। এটি রোগ নির্ণয় বা চিকিৎসা করতে পারে না। বিপদে প্রথমে 999-এ কল করুন।',
-            )}
+            {crisisEmphasis
+              ? // One line in crisis: the 999/Kaan pills below carry
+                // the numbers, and the transcript keeps its height.
+                tr(
+                  'Self-help companion — not a therapist or emergency service.',
+                  'সেলফ-হেল্প সঙ্গী — থেরাপিস্ট বা জরুরি সেবা নয়।',
+                )
+              : tr(
+                  'Self-help companion — not a therapist, doctor, or emergency service. It cannot diagnose or treat you. In danger, call 999 first.',
+                  'সেলফ-হেল্প সঙ্গী — থেরাপিস্ট, ডাক্তার বা জরুরি সেবা নয়। এটি রোগ নির্ণয় বা চিকিৎসা করতে পারে না। বিপদে প্রথমে 999-এ কল করুন।',
+                )}
           </p>
 
           <PanicShortcutBar

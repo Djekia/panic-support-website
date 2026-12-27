@@ -135,7 +135,7 @@ export default function AppHeader({
         type="button"
         aria-label={`${t('header.language')}: ${language === 'en' ? 'বাংলা' : 'EN'}`}
         onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
-        className={`${iconButtonClass} px-3 text-xs font-semibold sm:hidden`}
+        className={`${iconButtonClass} px-2.5 text-xs font-semibold sm:hidden`}
       >
         {language === 'en' ? 'বাংলা' : 'EN'}
       </button>
@@ -144,7 +144,9 @@ export default function AppHeader({
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-night-700/60 bg-night-950/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className={`mx-auto flex max-w-7xl items-center gap-2 px-3 sm:px-6 lg:h-[3.75rem] lg:px-8 ${compact ? 'h-11' : 'h-[3.75rem]'}`}>
+      <div
+        className={`mx-auto flex max-w-7xl items-center gap-1.5 px-2.5 sm:gap-2 sm:px-6 lg:h-[3.75rem] lg:px-8 ${compact ? 'h-11' : 'h-[3.75rem]'}`}
+      >
         {variant === 'public' ? (
           <span className="flex min-w-0 items-center gap-2">
             <LogoMark size="sm" />
@@ -159,13 +161,17 @@ export default function AppHeader({
             </span>
             {/* A <p>, not an <h1>: each screen keeps its own heading,
                 and screen changes are already announced in App. */}
-            <p className="font-display min-w-0 flex-1 truncate text-[15px] font-semibold text-mist-50 sm:text-base lg:text-lg">
+            {/* Wrap to two lines instead of truncating: long Bangla
+                titles (আমার শান্ত পরিকল্পনা, এপিসোড ট্র্যাকার) were cut
+                to ~80px at 360px beside the crisis/language/theme
+                buttons. Two snug lines fit the fixed header height. */}
+            <p className="font-display line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-mist-50 sm:text-base lg:text-lg">
               {title ?? t('nav.home')}
             </p>
           </>
         )}
 
-        <div className="ms-auto flex shrink-0 items-center gap-2">
+        <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           {variant === 'app' && onPanic && (
             <button
               type="button"
