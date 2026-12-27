@@ -54,7 +54,7 @@ const ADAPTIVE_TECHNIQUE_NAMES: Record<string, [string, string]> = {
   'let-it-be': ['Let it be, for a minute', 'এক মিনিট থাকতে দিন'],
 };
 
-export function copingName(
+function copingName(
   techniqueId: string,
   kind: CopingKind,
   language: string,

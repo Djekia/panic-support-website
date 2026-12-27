@@ -108,7 +108,7 @@ async function runLegacyMigration(
   // Never overwrite a stored value we cannot decrypt: if the
   // encrypted envelope is unreadable, leave both stores untouched
   // and let a later read retry.
-  let rawBefore: string | null = null;
+  let rawBefore: string | null;
   try {
     rawBefore = localStorage.getItem(copingFeedbackStorageKey(scope));
   } catch {
@@ -142,7 +142,7 @@ async function runLegacyMigration(
   // actually landed (a fresh envelope on disk). If persistence
   // failed the counts live in memory for this session and the
   // legacy key stays for a retry next load.
-  let rawAfter: string | null = null;
+  let rawAfter: string | null;
   try {
     rawAfter = localStorage.getItem(copingFeedbackStorageKey(scope));
   } catch {
