@@ -89,7 +89,7 @@ export const PREDEFINED_HELPLINES: readonly Helpline[] = [
     },
     hours: {
       en: 'Daily 3pm–3am (not 24 hours)',
-      bn: 'প্রতিদিন দুপুর ৩টা–রাত ৩টা (২৪ ঘণ্টা নয়)',
+      bn: 'প্রতিদিন বিকেল ৩টা–রাত ৩টা (২৪ ঘণ্টা নয়)',
     },
     cost: {
       en: 'Your operator may charge its normal call rate',
@@ -293,7 +293,7 @@ export const SAFETY_RULES: readonly SafetyRule[] = [
     },
     body: {
       en: 'Some lines keep limited hours (Kaan Pete Roi: daily 3pm–3am). Outside those hours, or if a call does not connect, call 999, 16263, or a trusted person instead of waiting.',
-      bn: 'কিছু লাইনের সময় সীমিত (কান পেতে রই: প্রতিদিন দুপুর ৩টা–রাত ৩টা)। সেই সময়ের বাইরে, বা কল না লাগলে, অপেক্ষা না করে 999, 16263 বা বিশ্বস্ত কাউকে কল করুন।',
+      bn: 'কিছু লাইনের সময় সীমিত (কান পেতে রই: প্রতিদিন বিকেল ৩টা–রাত ৩টা)। সেই সময়ের বাইরে, বা কল না লাগলে, অপেক্ষা না করে 999, 16263 বা বিশ্বস্ত কাউকে কল করুন।',
     },
   },
   {

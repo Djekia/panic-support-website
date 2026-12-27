@@ -3,6 +3,12 @@
  */
 import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react';
 import { readStoredLanguage, useLanguage } from '../i18n/LanguageContext';
+import {
+  CRISIS_TEXT_BANNER,
+  MEDICAL_SAFETY_BLOCK,
+  isCrisisMessage,
+  isPhysicalSymptomMessage,
+} from '../lib/crisisDetection';
 
 export function Screen({
   children,
@@ -34,7 +40,7 @@ export function PageHeader({
   return (
     <header className={`mb-8 rise-in ${className}`}>
       {kicker && (
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-glow-400 mb-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-glow-300 mb-2">
           {kicker}
         </p>
       )}
@@ -332,10 +338,50 @@ export function SafetyNote({ compact = false }: { compact?: boolean }) {
       }`}
     >
       {tr(
-        'This app is a personal support tool — not medical advice and not a replacement for professional treatment. If you notice new or severe physical symptoms, seek urgent medical evaluation rather than assuming they are anxiety.',
-        'এই অ্যাপটি ব্যক্তিগত সহায়তার একটি মাধ্যম — এটি চিকিৎসা পরামর্শ নয় এবং পেশাদার চিকিৎসার বিকল্পও নয়। নতুন বা গুরুতর শারীরিক লক্ষণ দেখলে সেগুলো উদ্বেগ ধরে না নিয়ে জরুরি চিকিৎসা মূল্যায়ন নিন।',
+        'This app is a personal support tool — not medical advice and not a replacement for professional treatment. If you notice new or severe physical symptoms, seek urgent medical evaluation rather than assuming they are anxiety. In immediate danger or with worrying physical symptoms, call 999 first (free, 24/7).',
+        'এই অ্যাপটি ব্যক্তিগত সহায়তার একটি মাধ্যম — এটি চিকিৎসা পরামর্শ নয় এবং পেশাদার চিকিৎসার বিকল্পও নয়। নতুন বা গুরুতর শারীরিক লক্ষণ দেখলে সেগুলো উদ্বেগ ধরে না নিয়ে জরুরি চিকিৎসা মূল্যায়ন নিন। সরাসরি বিপদে বা উদ্বেগজনক শারীরিক লক্ষণে প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা)।',
       )}
     </p>
+  );
+}
+
+/**
+ * Non-blocking, on-device safety banner for free-text surfaces
+ * (journal, check-in, episode, faith notes, worry balloon). The flag
+ * is never stored and the person is never labelled; saving/deleting
+ * stays entirely their choice (safety audit P1-12).
+ */
+export function CrisisTextBanner({
+  text,
+}: {
+  text: string | readonly string[];
+}) {
+  const { language } = useLanguage();
+  const joined = typeof text === 'string' ? text : text.join('\n');
+  if (!joined.trim()) return null;
+  const crisis = isCrisisMessage(joined);
+  const physical = isPhysicalSymptomMessage(joined);
+  if (!crisis && !physical) return null;
+  const lang = language === 'bn' ? 'bn' : 'en';
+  return (
+    <div
+      role="alert"
+      data-testid="crisis-text-banner"
+      className="mb-3 rounded-2xl border border-glow-400/40 bg-glow-500/10 px-3.5 py-2.5 text-sm leading-relaxed text-mist-100"
+    >
+      {physical && <p className="mb-2">{MEDICAL_SAFETY_BLOCK[lang]}</p>}
+      {crisis && <p>{CRISIS_TEXT_BANNER[lang]}</p>}
+      <p className="mt-2 flex flex-wrap gap-3 font-semibold">
+        <a href="tel:999" className="text-glow-300 underline">
+          {lang === 'bn' ? '999-এ কল করুন' : 'Call 999'}
+        </a>
+        <a href="tel:09612119911" className="text-glow-300 underline">
+          {lang === 'bn'
+            ? 'কান পেতে রই 09612-119911'
+            : 'Kaan Pete Roi 09612-119911'}
+        </a>
+      </p>
+    </div>
   );
 }
 
@@ -358,42 +404,6 @@ export function fmtDateTime(ts: number): string {
   });
 }
 
-export function Spinner({
-  size = 'md',
-  className = '',
-}: {
-  size?: 'sm' | 'md' | 'lg';
-  className?: string;
-}) {
-  const sizeClasses = {
-    sm: 'h-4 w-4 border-2',
-    md: 'h-5 w-5 border-2',
-    lg: 'h-8 w-8 border-2',
-  };
-  return (
-    <svg
-      className={`animate-spin ${sizeClasses[size]} ${className}`}
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-    >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
-  );
-}
-
 export function SkeletonCard({ lines = 3 }: { lines?: number }) {
   return (
     <div aria-hidden="true" className="card-surface rounded-3xl p-5 space-y-3">
@@ -411,7 +421,7 @@ export function LogoMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' | 'xl' }) 
     size === 'xl' ? 'h-20 w-20' : size === 'lg' ? 'h-16 w-16' : size === 'sm' ? 'h-9 w-9' : 'h-12 w-12';
   return (
     <img
-      src="/logo.png"
+      src="/logo-160.png"
       alt=""
       aria-hidden="true"
       className={`${box} shrink-0 object-contain`}

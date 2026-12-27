@@ -22,6 +22,7 @@
  * DST gap is shifted by the engine instead of producing an invalid
  * instant (Asia/Dhaka has no DST; this keeps other zones sane).
  */
+import { registerEncryptionKeyReset } from './encryptionKeys';
 import {
   DATA_SCOPE_CHANGED_EVENT,
   alwaysScopedKey,
@@ -357,6 +358,9 @@ function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 let keyPromise: Promise<CryptoKey> | null = null;
+registerEncryptionKeyReset(KEY_ID, () => {
+  keyPromise = null;
+});
 
 function getEncryptionKey(): Promise<CryptoKey> {
   if (!keyPromise) {
@@ -903,41 +907,42 @@ async function queueRoutineOpsInner(
   uid: string,
   ops: SyncOp[],
 ): Promise<number> {
-  const {
-    enqueuePendingSync,
-    processPendingSync,
-    readPendingSync,
-    writePendingSync,
-  } = await import('./checkinStorage');
-  const state = await readPendingSync(uid);
-  const tombstones = { ...(state.deletedRoutineIds ?? {}) };
-  let tombstonesChanged = false;
-  for (const op of ops) {
-    if (op.collection !== ROUTINE_ITEMS_COLLECTION) continue;
-    if (op.kind === 'delete') {
-      tombstones[op.docId] = Date.now();
-      tombstonesChanged = true;
-    } else {
-      const updatedAt =
-        typeof op.data?.updatedAt === 'number' ? op.data.updatedAt : 0;
-      if (
-        tombstones[op.docId] !== undefined &&
-        updatedAt > tombstones[op.docId]
-      ) {
-        delete tombstones[op.docId];
-        tombstonesChanged = true;
+  const { enqueuePendingSync, mutatePendingSync, processPendingSync } =
+    await import('./checkinStorage');
+  // Serialised with every other pending-sync writer (check-in
+  // enqueue/tombstones/flush) via mutatePendingSync (P0-1).
+  let tombstones: Record<string, number> | null = null;
+  await mutatePendingSync(uid, (state) => {
+    const next = { ...(state.deletedRoutineIds ?? {}) };
+    let changed = false;
+    for (const op of ops) {
+      if (op.collection !== ROUTINE_ITEMS_COLLECTION) continue;
+      if (op.kind === 'delete') {
+        next[op.docId] = Date.now();
+        changed = true;
+      } else {
+        const updatedAt =
+          typeof op.data?.updatedAt === 'number' ? op.data.updatedAt : 0;
+        if (next[op.docId] !== undefined && updatedAt > next[op.docId]) {
+          delete next[op.docId];
+          changed = true;
+        }
       }
     }
-  }
-  if (tombstonesChanged) {
-    state.deletedRoutineIds = tombstones;
-    await writePendingSync(uid, state);
+    if (changed) {
+      state.deletedRoutineIds = next;
+      tombstones = next;
+    }
+  });
+  if (tombstones) {
     ops = [
       ...ops,
       {
         collection: 'settings',
         docId: DELETED_ROUTINE_DOC,
-        kind: 'upsert',
+        // Replace, not merge: pruned tombstone ids must actually
+        // leave the cloud doc, not survive in the nested map (P1-4).
+        kind: 'replace',
         data: { ids: tombstones, updatedAt: Date.now() },
       },
     ];
@@ -1019,6 +1024,41 @@ export function dropPreWipeRoutineRows(
 }
 
 /**
+ * Local truth after a cloud pull (P0-4): rows present in the
+ * pre-pull snapshot but gone from the fresh local state were
+ * deleted while the pull was in flight. Unioning snapshot+fresh
+ * (the old race guard) resurrected them locally and pushed them
+ * back to the cloud. Fresh state wins; disappearances are
+ * reported so the cloud copies can be filtered/deleted too.
+ */
+export function reconcileRoutineAfterPull(
+  snapshotItems: RoutineItem[],
+  freshItems: RoutineItem[],
+  snapshotLog: RoutineLogEntry[],
+  freshLog: RoutineLogEntry[],
+): {
+  items: RoutineItem[];
+  log: RoutineLogEntry[];
+  deletedItemIds: Set<string>;
+  deletedLogKeys: Set<string>;
+} {
+  const freshItemIds = new Set(freshItems.map((i) => i.id));
+  const freshLogKeys = new Set(freshLog.map((e) => occurrenceKey(e)));
+  return {
+    items: freshItems,
+    log: freshLog,
+    deletedItemIds: new Set(
+      snapshotItems.filter((i) => !freshItemIds.has(i.id)).map((i) => i.id),
+    ),
+    deletedLogKeys: new Set(
+      snapshotLog
+        .filter((e) => !freshLogKeys.has(occurrenceKey(e)))
+        .map((e) => occurrenceKey(e)),
+    ),
+  };
+}
+
+/**
  * Full signed-in sync: flush queued writes, pull the account's
  * routineItems/routineLog, merge by id (newer wins, delete
  * tombstones win over stale copies), push anything the cloud is
@@ -1036,10 +1076,9 @@ export function syncRoutineWithCloud(uid: string): Promise<RoutineSyncResult> {
       readRoutineItemsAsync(uid),
       readRoutineLogAsync(uid),
     ]);
-    const { readPendingSync, writePendingSync } =
-      await import('./checkinStorage');
+    const { readPendingSync } = await import('./checkinStorage');
     const pending = await readPendingSync(uid);
-    const tombstones: Record<string, number> = {
+    let tombstones: Record<string, number> = {
       ...(pending.deletedRoutineIds ?? {}),
     };
 
@@ -1107,8 +1146,35 @@ export function syncRoutineWithCloud(uid: string): Promise<RoutineSyncResult> {
     for (const [id, at] of Object.entries(pendingNow.deletedRoutineIds ?? {})) {
       tombstones[id] = Math.max(tombstones[id] ?? 0, at);
     }
-    const snapshotItems = mergeItems(localItems, freshItems, {});
-    const snapshotLog = mergeLog(localLog, freshLog, {});
+    const reconciled = reconcileRoutineAfterPull(
+      localItems,
+      freshItems,
+      localLog,
+      freshLog,
+    );
+    const snapshotItems = reconciled.items;
+    const snapshotLog = reconciled.log;
+    // A delete during the pull tombstones the item even if its
+    // queued delete has not landed in pending-sync yet, and the
+    // cloud copies of deleted items/log entries are filtered out
+    // of the merge so they cannot resurrect (P0-4).
+    for (const id of reconciled.deletedItemIds) {
+      tombstones[id] = Math.max(tombstones[id] ?? 0, Date.now());
+    }
+    const cloudItemsAll = cloudItems;
+    const cloudLogAll = cloudLog;
+    if (cloudItems) {
+      cloudItems = cloudItems.filter(
+        (i) => !reconciled.deletedItemIds.has(i.id),
+      );
+    }
+    if (cloudLog) {
+      cloudLog = cloudLog.filter(
+        (e) =>
+          !reconciled.deletedLogKeys.has(occurrenceKey(e)) &&
+          !reconciled.deletedItemIds.has(e.itemId),
+      );
+    }
     // Wipe guard only when the pull succeeded: offline, "not in
     // cloud" proves nothing and local rows must carry on.
     const guarded =
@@ -1142,9 +1208,9 @@ export function syncRoutineWithCloud(uid: string): Promise<RoutineSyncResult> {
         });
       }
     }
-    if (cloudItems) {
+    if (cloudItemsAll) {
       const mergedIds = new Set(mergedItems.map((i) => i.id));
-      for (const item of cloudItems) {
+      for (const item of cloudItemsAll) {
         if (!mergedIds.has(item.id)) {
           ops.push({
             collection: ROUTINE_ITEMS_COLLECTION,
@@ -1166,9 +1232,9 @@ export function syncRoutineWithCloud(uid: string): Promise<RoutineSyncResult> {
         });
       }
     }
-    if (cloudLog) {
+    if (cloudLogAll) {
       const mergedLogIds = new Set(mergedLog.map((e) => e.id));
-      for (const entry of cloudLog) {
+      for (const entry of cloudLogAll) {
         if (!mergedLogIds.has(entry.id)) {
           ops.push({
             collection: ROUTINE_LOG_COLLECTION,
@@ -1178,13 +1244,24 @@ export function syncRoutineWithCloud(uid: string): Promise<RoutineSyncResult> {
         }
       }
     }
-    const freshPending = await readPendingSync(uid);
-    freshPending.deletedRoutineIds = tombstones;
-    await writePendingSync(uid, freshPending);
+    const { mutatePendingSync } = await import('./checkinStorage');
+    await mutatePendingSync(uid, (state) => {
+      // Merge with tombstones recorded during the sync instead of
+      // overwriting them with this sync's snapshot.
+      const merged = { ...tombstones };
+      for (const [id, at] of Object.entries(state.deletedRoutineIds ?? {})) {
+        merged[id] = Math.max(merged[id] ?? 0, at);
+      }
+      for (const item of mergedItems) {
+        if ((merged[item.id] ?? 0) < item.updatedAt) delete merged[item.id];
+      }
+      state.deletedRoutineIds = merged;
+      tombstones = merged;
+    });
     ops.push({
       collection: 'settings',
       docId: DELETED_ROUTINE_DOC,
-      kind: 'upsert',
+      kind: 'replace',
       data: { ids: tombstones, updatedAt: Date.now() },
     });
     const remaining = await queueRoutineOps(uid, ops);

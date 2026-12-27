@@ -440,8 +440,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const { confirmDialog } = await import('../components/ui');
           const ok = await confirmDialog(
             authTr(
-              'Some things live only on this device and do not sync: drama reflections, a journal draft, learning progress, toolbox pins and chat choices. Signing out removes them from this device. Export a backup in Settings first if you want to keep them. Sign out anyway?',
-              'কিছু জিনিস শুধু এই ডিভাইসেই আছে এবং সিঙ্ক হয় না: ড্রামা রিফ্লেকশন, জার্নালের খসড়া, শেখার অগ্রগতি, টুলবক্স পিন ও চ্যাটের পছন্দ। সাইন আউট করলে এগুলো এই ডিভাইস থেকে মুছে যাবে। রাখতে চাইলে আগে সেটিংস থেকে ব্যাকআপ রপ্তানি করুন। তবুও সাইন আউট করবেন?',
+              'Some things live only on this device and do not sync: drama reflections, a journal draft, learning progress, toolbox pins, faith and reminder choices, the on-device routine list and chat choices. Signing out removes them from this device. Export a backup in Settings first if you want to keep them. Sign out anyway?',
+              'কিছু জিনিস শুধু এই ডিভাইসেই আছে এবং সিঙ্ক হয় না: ড্রামা রিফ্লেকশন, জার্নালের খসড়া, শেখার অগ্রগতি, টুলবক্স পিন, বিশ্বাস ও রিমাইন্ডারের পছন্দ, ডিভাইসের রুটিন তালিকা ও চ্যাটের পছন্দ। সাইন আউট করলে এগুলো এই ডিভাইস থেকে মুছে যাবে। রাখতে চাইলে আগে সেটিংস থেকে ব্যাকআপ রপ্তানি করুন। তবুও সাইন আউট করবেন?',
             ),
             authTr('Sign out', 'সাইন আউট করুন'),
           );

@@ -18,6 +18,7 @@
  * screens re-render. Callers must not autosave over a pending read.
  */
 import type { DataScope } from './dataStores';
+import { registerEncryptionKeyReset } from './encryptionKeys';
 
 const KEY_DB_NAME = 'psw-secure-storage';
 const KEY_STORE_NAME = 'keys';
@@ -29,6 +30,8 @@ export interface EncryptedObjectStore<T> {
   remove: (scope: DataScope) => void;
   flush: (scope: DataScope) => Promise<void>;
   clearCache: (scope: DataScope) => void;
+  /** Decrypt a stored envelope (export readability check). */
+  decryptRaw: (raw: string) => Promise<T>;
   subscribe: (onChange: () => void) => () => void;
 }
 
@@ -111,6 +114,9 @@ export function createEncryptedObjectStore<T>(options: {
     generations.get(cacheKey) ?? 0;
 
   let keyPromise: Promise<CryptoKey> | null = null;
+  registerEncryptionKeyReset(keyId, () => {
+    keyPromise = null;
+  });
   function getEncryptionKey(): Promise<CryptoKey> {
     if (!keyPromise) {
       keyPromise = (async () => {
@@ -349,6 +355,7 @@ export function createEncryptedObjectStore<T>(options: {
       await persistChains.get(cacheKeyOf(scope));
     },
     clearCache,
+    decryptRaw: decryptValue,
     subscribe,
   };
 }

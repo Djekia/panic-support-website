@@ -92,11 +92,13 @@ Firestore security rules have emulator-based tests (`npm run test:rules`, needs 
 
 - Guest mode needs no account; guest data (check-ins, reminders, contacts, settings) is saved only on this device, in a separate guest scope that signing in does not wipe
 - Signed-in data is per-user under `users/{uid}/...`, locked down by `firestore.rules`
+- When you sign in, your display name, email, sign-in provider and join date are saved to a member directory (`adminUsers/{uid}`) that only the owner admin can read — moderators cannot see it, and it holds no journal/check-in/activity data
+- Synced data is encrypted in transit and at rest by Firebase and readable only by your account through the app, but it is **not end-to-end encrypted**: the project owner with Firebase console (or service-account) access could technically access it, and does not
 - Emergency contacts are AES-GCM-encrypted on your device; if you sign in, your trusted contacts also sync to your private Firestore account data (the on-device cache stays encrypted) so phone and desktop match
 - Your OpenRouter key stays on this device by default; only if you turn on "Sync key across devices" does it also sync to your private Firestore account data (`users/{uid}/settings/openrouter`)
 - AI chat sends your messages to the provider you pick (free keyless AI or your own OpenRouter key); the Offline CBT Guide never leaves your device
 - "Reach someone" auto-email passes through FormSubmit (or EmailJS if configured); hospital routing sends your location to OpenStreetMap/OSRM only when you open the map
-- Firebase App Check (reCAPTCHA) runs anti-bot checks; no ads and no data is sold
+- Firebase App Check (reCAPTCHA) is initialised in the client, but enforcement is not yet enabled in the Firebase console, so it does not currently block requests; no ads and no data is sold
 - The Firebase web config in the client is public by design; real protection comes from Firestore rules
 - No paid services required
 
@@ -105,9 +107,9 @@ Firestore security rules have emulator-based tests (`npm run test:rules`, needs 
 The unlisted `/admin` console is for the owner admin (owner GitHub account or
 verified owner email) and moderators the admin appoints by email from the
 console's Moderators tab. A moderator signs in with that exact verified email
-and opens `/admin`; moderators can view the overview and user directory and
-manage site notes, but only the admin can appoint/remove moderators or remove
-a user directory entry. Moderators can create, edit and delete site notes;
+and opens `/admin`; moderators can view the overview and manage site notes,
+but they cannot see the user directory — only the admin can view it,
+appoint/remove moderators, or remove a user directory entry. Moderators can create, edit and delete site notes;
 neither admin nor moderators can read anyone's private journal, check-in,
 episode or medicine data. If moderator access ever shows a rules reminder,
 republish `firestore.rules` (Firebase Console or

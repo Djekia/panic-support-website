@@ -30,7 +30,15 @@ import type {
   TabId,
   ThoughtRecord,
 } from '../types';
-import { addItem } from '../lib/db';
+import { addItem, replaceUserDoc } from '../lib/db';
+import {
+  MOOD_LABEL_SCORE,
+  canonicalMoodByDate,
+  localTimezone,
+  moodLogId,
+  type MoodLogWithId,
+} from '../lib/canonicalData';
+import { localDateKey } from '../lib/streak';
 import {
   smallStepIndexForDate,
   summarizeDashboard,
@@ -181,7 +189,7 @@ export default function Dashboard({
     'motivational',
   );
   // Islamic quote tab appears only for the self-selected Islam path (#350).
-  const { optedIn: islamicOptedIn } = useIslamicComfort();
+  const { optedIn: islamicOptedIn, faithChoice } = useIslamicComfort();
   const effectiveQuoteMode = islamicOptedIn ? quoteMode : 'motivational';
   const [quoteOffset, setQuoteOffset] = useState(0);
   const [timedQuran, setTimedQuran] = useState<VerifiedQuranQuote>(() =>
@@ -217,15 +225,21 @@ export default function Dashboard({
       return base;
     }
     return [
-      ...adminMotivational.map((item) => ({
-        id: item.id,
-        label: item.subtitle || item.title,
-        text: item.body,
-        tone: 'gentle' as const,
-      })),
+      ...adminMotivational
+        // Faith-tagged motivational items go only to that path;
+        // secular/no-choice users never receive them.
+        .filter((item) => !item.faithPath || item.faithPath === faithChoice)
+        .map((item) => ({
+          id: item.id,
+          label: item.subtitle || item.title,
+          labelBn: item.subtitleBn || item.titleBn || undefined,
+          text: item.body,
+          textBn: item.bodyBn || undefined,
+          tone: 'gentle' as const,
+        })),
       ...base,
     ];
-  }, [adminMotivational, motivation.prefs.tone]);
+  }, [adminMotivational, faithChoice, motivation.prefs.tone]);
   const timedMotivation = pickTimedItem(motivationPool, quoteOffset, now);
   const windowLabel =
     hour < 12
@@ -278,7 +292,23 @@ export default function Dashboard({
     setSelectedMood(mood);
     setMoodError('');
     try {
-      await addItem(uid, 'moodLogs', { mood });
+      // Canonical one-per-date mood_{today}, never an append: a new
+      // random-id doc per tap fought the check-in mood doc and
+      // inflated trend counts (P1-2).
+      const todayKey = localDateKey();
+      const existing = canonicalMoodByDate(
+        moods as MoodLogWithId[],
+      ).get(todayKey);
+      const now = Date.now();
+      await replaceUserDoc(uid, 'moodLogs', moodLogId(todayKey), {
+        mood,
+        score: MOOD_LABEL_SCORE[mood],
+        source: 'dashboard',
+        localDate: todayKey,
+        timezone: localTimezone(),
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      });
     } catch {
       setSelectedMood(previous);
       setMoodError(
@@ -456,7 +486,7 @@ export default function Dashboard({
           <div>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-glow-400">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-glow-300">
                 {greeting}
               </p>
               <h1 className="mt-2 break-words font-display text-[2rem] font-medium leading-[1.12] text-mist-50 sm:text-[2.5rem]">
@@ -576,7 +606,7 @@ export default function Dashboard({
               const content = (
                 <>
                   <span className="flex items-start justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mist-300">
+                    <span className="min-w-0 break-keep text-[10px] font-semibold uppercase tracking-[0.08em] text-mist-300 sm:text-[11px] sm:tracking-[0.14em]">
                       {tile.label}
                     </span>
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-night-950/30 text-glow-300">
@@ -806,6 +836,7 @@ export default function Dashboard({
                     <ProgressTrendChart
                       moods={moods}
                       episodes={episodes}
+                      checkins={checkins}
                       loading={episodesLoading || moodsLoading}
                     />
                   )}
@@ -888,11 +919,22 @@ export default function Dashboard({
             {effectiveQuoteMode === 'motivational' ? (
               <>
                 <p className="mb-1 text-xs font-medium text-mist-300">
-                  {timedMotivation.label}
+                  {language === 'bn' && timedMotivation.labelBn
+                    ? timedMotivation.labelBn
+                    : timedMotivation.label}
                 </p>
                 <p className="font-display text-lg leading-relaxed text-mist-50">
-                  “{timedMotivation.text}”
+                  “
+                  {language === 'bn' && timedMotivation.textBn
+                    ? timedMotivation.textBn
+                    : timedMotivation.text}
+                  ”
                 </p>
+                {language === 'bn' && !timedMotivation.textBn && (
+                  <p className="mt-1 text-xs text-mist-500">
+                    বাংলা অনুবাদ এখনো যোগ করা হয়নি; ওপরে ইংরেজি দেওয়া আছে।
+                  </p>
+                )}
                 <MotivationalNoteControls
                   note={timedMotivation}
                   prefs={motivation.prefs}

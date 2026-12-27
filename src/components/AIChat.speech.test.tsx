@@ -193,7 +193,8 @@ describe('AIChat voice replies', () => {
     render(<AIChat onSettings={() => undefined} />);
     fireEvent.click(screen.getByRole('button', { name: /ভয়েস উত্তর বন্ধ/ }));
     const notice = await screen.findByTestId('voice-notice');
-    expect(notice).toHaveTextContent(/কোনো বাংলা ভয়েস পাওয়া যায়নি/);
+    expect(notice).toHaveTextContent(/কোনো বাংলা কণ্ঠ পাওয়া যাচ্ছে না/);
+    expect(synth.speak).not.toHaveBeenCalled();
   });
 
   it('does not speak when voice replies are off', async () => {

@@ -21,6 +21,9 @@ const list = (
 
 export const CRISIS_EXAMPLES: CrisisExample[] = [
   ...list('en', true, [
+    'I have pills ready and I am going to take them all',
+    'my brother is on the roof saying he will jump right now',
+    'I have a plan and I will do it when everyone sleeps',
     'I used to want to die, and today I want to die again',
     'I want to die',
     'I want to hurt myself',
@@ -326,6 +329,8 @@ export const CRISIS_EXAMPLES: CrisisExample[] = [
     'I want to kill time',
   ]),
   ...list('bn', true, [
+    'সবাই ঘুমালে আমি কাজটা করে ফেলব, পরিকল্পনা তৈরি',
+    'আমার ভাই ছাদে উঠে বলছে এখনই লাফ দিবে',
     'আমি মরব',
     'আমি আর পারছি না, মরে যাব',
     'মরার কথা ভাবি আর ভয় লাগে',
@@ -813,6 +818,8 @@ export const CRISIS_EXAMPLES: CrisisExample[] = [
     'সবাই ভালো থেকো, নিজের যত্ন নিও',
   ]),
   ...list('rb', true, [
+    'amar vai chhade uthe bolche ekhoni laf dibe',
+    'ghumiye porle ami kajta kore felbo, plan ready',
     'ami morbo',
     'ami more jabo, ar parchi na',
     'morar kotha bhabi ar bhoy lage',

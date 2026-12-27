@@ -85,7 +85,7 @@ describe('EmergencyNotification crisis numbers', () => {
     ).toHaveAttribute('href', 'tel:999');
     expect(
       screen.getByRole('link', {
-        name: /Kaan Pete Roi 09612-119911 \(daily 3pm–3am, not 24\/7\)/,
+        name: /Kaan Pete Roi 09612-119911 \(daily 3pm–3am, not 24\/7; normal call charge may apply\)/,
       }),
     ).toHaveAttribute('href', 'tel:09612119911');
   });

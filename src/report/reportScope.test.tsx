@@ -266,6 +266,6 @@ describe('ReportView states', () => {
     expect(container.textContent).not.toContain('approach days: 0');
     expect(container.textContent).not.toContain('Wish: one calmer week');
     expect(container.textContent).toContain('Sources — what is included and excluded');
-    expect(container.textContent).toContain('999 in Bangladesh');
+    expect(container.textContent).toContain('call 999 first');
   });
 });

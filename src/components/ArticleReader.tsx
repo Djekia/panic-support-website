@@ -624,7 +624,7 @@ export default function ArticleReader({
               type="button"
               aria-pressed={readerLang === 'en'}
               onClick={() => setReaderLang('en')}
-              className={`min-h-9 rounded-full px-3.5 ${readerLang === 'en' ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
+              className={`min-h-11 rounded-full px-3.5 ${readerLang === 'en' ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
             >
               English
             </button>
@@ -633,7 +633,7 @@ export default function ArticleReader({
               lang="bn"
               aria-pressed={readerLang === 'bn'}
               onClick={() => setReaderLang('bn')}
-              className={`font-bengali min-h-9 rounded-full px-3.5 ${readerLang === 'bn' ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
+              className={`font-bengali min-h-11 rounded-full px-3.5 ${readerLang === 'bn' ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
             >
               বাংলা
             </button>
@@ -647,7 +647,7 @@ export default function ArticleReader({
               type="button"
               aria-label={tr('Smaller text', 'লেখা ছোট করুন')}
               onClick={() => updateProgress((p) => stepFontScale(p, -1))}
-              className="min-h-9 min-w-11 rounded-full font-semibold text-mist-100 hover:bg-night-850"
+              className="min-h-11 min-w-11 rounded-full font-semibold text-mist-100 hover:bg-night-850"
             >
               A−
             </button>
@@ -658,7 +658,7 @@ export default function ArticleReader({
               type="button"
               aria-label={tr('Larger text', 'লেখা বড় করুন')}
               onClick={() => updateProgress((p) => stepFontScale(p, 1))}
-              className="min-h-9 min-w-11 rounded-full font-semibold text-mist-100 hover:bg-night-850"
+              className="min-h-11 min-w-11 rounded-full font-semibold text-mist-100 hover:bg-night-850"
             >
               A+
             </button>
@@ -808,13 +808,36 @@ export default function ArticleReader({
                 </span>
               </GhostButton>
             </div>
-            <button
-              type="button"
-              onClick={() => audioRef.current?.startAt(section.id, -1)}
-              className="mt-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-night-600/70 px-4 text-sm font-medium text-mist-100 hover:border-glow-400/60 hover:bg-night-850"
-            >
-              ▶ {tr('Listen to this chapter', 'এই অধ্যায়টি শুনুন')}
-            </button>
+            {(() => {
+              const chapterPlaying = audioKey?.startsWith(`${section.id}:`);
+              return (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(chapterPlaying)}
+                    onClick={() =>
+                      chapterPlaying
+                        ? audioRef.current?.stop()
+                        : audioRef.current?.startAt(section.id, -1)
+                    }
+                    className={`mt-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium ${
+                      chapterPlaying
+                        ? 'border-glow-400/60 bg-glow-500/20 text-glow-300'
+                        : 'border-night-600/70 text-mist-100 hover:border-glow-400/60 hover:bg-night-850'
+                    }`}
+                  >
+                    {chapterPlaying
+                      ? `■ ${tr('Stop listening', 'শোনা বন্ধ করুন')}`
+                      : `▶ ${tr('Listen to this chapter', 'এই অধ্যায়টি শুনুন')}`}
+                  </button>
+                  {chapterPlaying && (
+                    <span role="status" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-glow-300">
+                      {tr('Playing this chapter…', 'এই অধ্যায়টি চলছে…')}
+                    </span>
+                  )}
+                </>
+              );
+            })()}
             <button
               type="button"
               aria-pressed={isRead}
@@ -844,7 +867,7 @@ export default function ArticleReader({
               >
                 {tr('← Previous chapter', '← আগের অধ্যায়')}
               </GhostButton>
-              <span className="text-sm font-semibold text-mist-300" aria-live="polite">
+              <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-mist-300" aria-live="polite">
                 {safeChapterIndex + 1} / {doc.sections.length}
               </span>
               <PrimaryButton

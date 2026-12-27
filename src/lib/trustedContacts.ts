@@ -6,6 +6,7 @@
  * written to localStorage in clear text. If WebCrypto/IndexedDB is
  * unavailable, contacts are kept in memory for the session only.
  */
+import { registerEncryptionKeyReset } from './encryptionKeys';
 import type { TrustedContact } from '../types';
 // ./db (Firestore) is imported dynamically in the sync functions below
 // so the emergency-contact UI in the entry chunk does not pull the
@@ -173,6 +174,9 @@ function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 let keyPromise: Promise<CryptoKey> | null = null;
+registerEncryptionKeyReset(KEY_ID, () => {
+  keyPromise = null;
+});
 
 function getEncryptionKey(): Promise<CryptoKey> {
   if (!keyPromise) {
@@ -474,8 +478,8 @@ export function buildSupportMessage({
   lines.push(
     '',
     bn
-      ? 'দেখলেই দয়া করে কল বা মেসেজ করো।'
-      : 'Please call or message me when you see this.',
+      ? 'দেখলেই দয়া করে কল বা মেসেজ করুন। আমি উত্তর না দিলে, বুকে ব্যথা, শ্বাসকষ্ট বা অজ্ঞান লাগার কথা বললে, অথবা মনে হলে আমি সরাসরি বিপদে আছি, দয়া করে প্রথমে 999-এ কল করুন। কাছাকাছি থাকলে দয়া করে এসে আমার পাশে থাকুন।'
+      : "Please call or message me when you see this. If I don't reply, say I have chest pain, trouble breathing, or feel faint, or you think I may be in immediate danger, please call 999 first. If you are nearby, please come and stay with me.", 
   );
   return lines.join('\n');
 }

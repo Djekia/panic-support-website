@@ -258,7 +258,7 @@ export default function DramaTriangleGame() {
             type="button"
             aria-pressed={mode === tab.id}
             onClick={() => setMode(tab.id)}
-            className={`min-h-10 rounded-full border px-3.5 text-xs font-semibold ${
+            className={`min-h-11 rounded-full border px-3.5 text-xs font-semibold ${
               mode === tab.id
                 ? 'border-glow-400 bg-glow-500/20 text-glow-300'
                 : 'border-night-700 text-mist-500 hover:text-mist-100'

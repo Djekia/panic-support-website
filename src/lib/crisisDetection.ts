@@ -648,6 +648,7 @@ const NOW = phrases([
 /** True when a message may describe suicidal thoughts or self-harm. */
 export function isCrisisMessage(text: string): boolean {
   const words = toWords(withoutQuotedMedia(text));
+  if (isImminentRiskMessage(words)) return true;
   const checks: [string, RegExp, RegExp, RegExp][] = [
     [words, EN_OTHERS, EN_BENIGN, EN_CRISIS],
     [foldBangla(words), BN_OTHERS, BN_BENIGN, BN_CRISIS],
@@ -664,4 +665,167 @@ export function isCrisisMessage(text: string): boolean {
     patterns.some((pattern, i) => pattern.test(checks[i][0])),
   );
   return soft.length >= 2;
+}
+
+// ------------------------------------------------- Imminent means / plan /
+// third-person-now (safety audit P1-1). These run on the folded word
+// stream before the phrase lists, because "pills ready", "plan ready
+// when everyone sleeps" and "my brother is on the roof saying he will
+// jump right now" carry no classic suicidal phrase yet are exactly the
+// cases the deterministic 999-first block exists for.
+const IMMINENT_PATTERNS: RegExp[] = [
+  // English: means ready / plan + timing / third person about to jump.
+  /\b(?:pills|tablets|meds|medicine)\b(?: [^ |]+){0,6} \b(?:ready|take them all|take it all|swallow them all)\b/,
+  /\b(?:have|got|kept|bought|collected)\b(?: [^ |]+){0,4} \b(?:pills|tablets|meds|medicine)\b(?: [^ |]+){0,8} \b(?:ready|going to take|gonna take|will take|take them all)\b/,
+  /\b(?:going to|gonna|will|about to) take (?:them|it) all\b/,
+  /\b(?:have a plan|made a plan|plan is ready|plan ready|my plan)\b(?: [^ |]+){0,10} \b(?:do it|tonight|when everyone|everyone sleeps|everyone is asleep|after everyone|nobody can stop)\b/,
+  /\b(?:will do it|do it|going to do it|gonna do it)\b(?: [^ |]+){0,6} \bwhen everyone (?:sleeps|is asleep|sleep)\b/,
+  /\b(?:on the roof|on a roof|on the bridge|on the balcony|on the building|roof|bridge|balcony)\b(?: [^ |]+){0,10} \b(?:will jump|going to jump|gonna jump|about to jump|jump right now|jump now|jumping)\b/,
+  /\b(?:saying|said|says|threatening)\b(?: [^ |]+){0,6} \b(?:will jump|going to jump|jump right now|jump now)\b/,
+  // Bangla script (checked against raw and folded text; [শস] covers folding).
+  /(?:ওষুধ|ঔষধ)(?: [^ |]+){0,6} (?:তৈরি|রেডি|সব খেয়ে|সবগুলো খেয়ে|খেয়ে ফেলব|খাইয়া ফেলব)/u,
+  /(?:ছাদে|ছাদ|ব্রিজে|ব্রিজ|বারান্দায়)(?: [^ |]+){0,10} (?:লাফ দিবে|লাফ দেবে|লাফ দিচ্ছে|লাফ দিব|লাফ দেব|ঝাঁপ দিবে|ঝাঁপ দেবে)/u,
+  /(?:লাফ|ঝাঁপ) (?:দিবে|দেবে|দিচ্ছে)(?: [^ |]+){0,4} (?:এখনই|এখনি|এখন)/u,
+  /(?:[শস]বাই ঘুমালে|[শস]বাই ঘুমিয়ে|ঘুমিয়ে পড়লে|ঘুমালে)(?: [^ |]+){0,10} (?:করে ফেলব|কইরা ফেলব|কাজটা|পরিকল্পনা)/u,
+  /(?:পরিকল্পনা তৈরি|প্ল্যান তৈরি|প্ল্যান রেডি|পরিকল্পনা রেডি)(?: [^ |]+){0,10} (?:করে ফেলব|ঘুমালে|আজকেই|আজ রাতে|এখনই)/u,
+  /(?:কাজটা করে ফেলব|কাজটা কইরা ফেলব)(?: [^ |]+){0,8} (?:পরিকল্পনা|প্ল্যান|ঘুমালে|তৈরি|রেডি)/u,
+  // Romanized Bangla (raw + folded: chhade->cade, shobai->sobai, oshudh->osudh).
+  /\b(?:osudh|oshudh|oushodh|medicine|pills)\b(?: [^ |]+){0,6} \b(?:ready|tori|toiri|sob kheye|shob kheye|kheye felbo|khaiya felbo)\b/,
+  /\b(?:chhade|cade|chade|chhad|cad|bridge|baranday|baranda)\b(?: [^ |]+){0,10} \b(?:laf dibe|laf debe|laf dicche|laf dibo|laf debo|jhap dibe)\b/,
+  /\b(?:laf|jhap) (?:dibe|debe|dicche)\b(?: [^ |]+){0,4} \b(?:ekhoni|ekhuni|ekhon)\b/,
+  /\b(?:sobai ghumale|shobai ghumale|ghumiye porle|ghumie porle|ghumale)\b(?: [^ |]+){0,10} \b(?:kore felbo|koira felbo|kajta|plan|porikolpona)\b/,
+  /\b(?:plan ready|porikolpona toiri|porikolpona tori|plan toiri)\b(?: [^ |]+){0,10} \b(?:kore felbo|ghumale|ajkei|aj raate|aj rate|ekhoni)\b/,
+  /\b(?:kajta kore felbo|kajta koira felbo)\b(?: [^ |]+){0,8} \b(?:plan|porikolpona|ghumale|ready|toiri)\b/,
+];
+
+function isImminentRiskMessage(words: string): boolean {
+  const variants = [words, foldBangla(words), foldRomanized(joinEndings(words))];
+  return variants.some((v) => IMMINENT_PATTERNS.some((re) => re.test(v)));
+}
+
+// ------------------------------------------- Worrying physical symptoms
+// (safety audit P0-2). Chest pain/pressure/tightness, trouble breathing,
+// fainting, one-sided weakness or speech difficulty must get 999-first
+// medical guidance before any grounding, in EN/BN/Roman Bangla. This is
+// separate from isCrisisMessage: fear of dying in panic is not suicidal,
+// but the symptoms still must not be assumed to be panic.
+const PHYSICAL_PATTERNS: RegExp[] = [
+  /\bchest (?:pain|pressure|tight|tightness|hurts|hurting|ache|aching|discomfort|feels tight|is tight)\b/,
+  /\b(?:pain|pressure|tightness|tight) in (?:my |the )?chest\b/,
+  /\bmy chest (?:hurts|is tight|feels tight|is hurting)\b/,
+  /\b(?:cant|cannot|can not|couldnt|could not) breathe\b/,
+  /\b(?:trouble|difficulty|hard|struggling|struggle) (?:to )?breath(?:e|ing)\b/,
+  /\bbreathing (?:trouble|difficulty|is hard|is difficult)\b/,
+  /\bshort(?:ness)? of breath\b/,
+  /\bshort of breath\b/,
+  /\bgasping for (?:air|breath)\b/,
+  /\b(?:fainted|fainting|feel faint|feeling faint|feels faint|about to faint|going to faint)\b/,
+  /\b(?:passed out|passing out|pass out|blacked out|blacking out)\b/,
+  /\b(?:one sided|one-sided) (?:weakness|numbness|paralysis)\b/,
+  /\bweakness on one side\b/,
+  /\bface (?:is )?drooping\b/,
+  /\b(?:slurred speech|speech difficulty|difficulty speaking|cant speak properly|cannot speak properly|trouble speaking)\b/,
+  // Bangla script.
+  /(?:বুকে ব্যথা|বুকে চাপ|বুক ব্যথা|বুকের ব্যথা|বুকে ব্যাথা|বুক চাপ)/u,
+  /(?:শ্বাসকষ্ট|সাসকস্ট|শ্বাস নিতে পারছি না|শ্বাস নিতে পারি না|শ্বাস নিতে কষ্ট|দম নিতে পারছি না|দম নিতে পারি না|নিঃশ্বাস নিতে কষ্ট|শ্বাস আটকে)/u,
+  /(?:অজ্ঞান হয়ে|অজ্ঞান লাগছে|অজ্ঞান হয়ে গেছি|অজ্ঞান হয়ে পড়ে|মাথা ঘুরে পড়ে|কথা জড়িয়ে|একদিকে দুর্বল|একদিকে অবশ|মুখ বেঁকে)/u,
+  // Romanized Bangla (raw + folded).
+  /\b(?:buke betha|buke byatha|buke batha|buk betha|buker betha|buke chap|buk chap|buke chapa)\b/,
+  /\b(?:dom nite parchi na|dom nite parsi na|dom nite pari na|shash nite parchi na|shash nite parsi na|sash nite parchi na|shashkoshto|saskosto|shash koshto|dom bondho|shash atke|sash atke)\b/,
+  /\b(?:oggan hoye|oggan lagche|ojnan hoye|matha ghure pore|kotha joriye|ekdike durbol|ekdike obosh|mukh beke)\b/,
+];
+
+/** True when the text describes worrying physical symptoms right now. */
+export function isPhysicalSymptomMessage(text: string): boolean {
+  let words = toWords(withoutQuotedMedia(text));
+  // Hypothetical fear ("what if I faint in the lift?") and explicit
+  // negations ("no chest pain") are not present symptoms.
+  words = words
+    .replace(/ what if [^|]*/g, ' |')
+    .replace(
+      /\b(?:no|not|never|without) (?:chest pain|chest pressure|trouble breathing|difficulty breathing|faint|fainting)\b/g,
+      ' ',
+    )
+    .replace(/(?:বুকে ব্যথা নেই|বুকে ব্যথা নাই|শ্বাসকষ্ট নেই|অজ্ঞান হইনি)/gu, ' ');
+  const variants = [words, foldBangla(words), foldRomanized(joinEndings(words))];
+  return variants.some((v) => PHYSICAL_PATTERNS.some((re) => re.test(v)));
+}
+
+// ------------------------------------- Canonical deterministic safety copy
+// 999 first everywhere; Kaan Pete Roi 09612-119911 daily 3pm-3am
+// (বিকেল ৩টা), not 24/7, not free (normal call charge may apply).
+export type SafetyLang = 'en' | 'bn' | 'rb';
+
+export const KAAN_SHORT: Record<SafetyLang, string> = {
+  en: 'Kaan Pete Roi 09612-119911 (daily 3pm–3am, not 24/7; normal call charge may apply)',
+  bn: 'কান পেতে রই 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)',
+  rb: 'Kaan Pete Roi 09612-119911 (protidin bikel 3ta–raat 3ta, 24 ghonta noy; shadharon call charge lagte pare)',
+};
+
+export const CRISIS_SAFETY_BLOCK: Record<SafetyLang, string> = {
+  en: 'If you might act on these urges, feel unsafe, or have worrying physical symptoms (such as chest pain, trouble breathing, or fainting): call 999 first (Bangladesh national emergency, free, 24/7). To talk to someone, Kaan Pete Roi: 09612-119911, daily 3pm–3am (not 24/7; a normal call charge may apply). Please also tell a trusted person near you, or go to the nearest hospital emergency department. You do not have to face this alone.',
+  bn: 'এই তাড়নায় কিছু করে ফেলতে পারেন মনে হলে, অনিরাপদ বোধ করলে, বা উদ্বেগজনক শারীরিক লক্ষণ থাকলে (যেমন বুকে ব্যথা, শ্বাসকষ্ট, বা অজ্ঞান হয়ে যাওয়া): প্রথমে 999-এ কল করুন (বাংলাদেশের জাতীয় জরুরি সেবা, ফ্রি, ২৪ ঘণ্টা)। কথা বলার জন্য কান পেতে রই: 09612-119911, প্রতিদিন বিকেল ৩টা–রাত ৩টা (২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)। কাছের বিশ্বস্ত কাউকে জানান, অথবা নিকটস্থ হাসপাতালের জরুরি বিভাগে যান। আপনাকে একা এটি সামলাতে হবে না।',
+  rb: 'Ei taronay kichu kore felte paren mone hole, onirapod bodh korle, ba udbegjonok sharirik lokkhon thakle (jemon buke betha, shashkoshto, ba oggan hoye jawa): prothome 999 number-e call korun (Bangladesh-er jatiyo joruri seba, free, 24 ghonta). Kotha bolar jonno Kaan Pete Roi: 09612-119911, protidin bikel 3ta–raat 3ta (24 ghonta noy; shadharon call charge lagte pare). Kacher bishwasto kauke janan, othoba nikotostho hospital-er joruri bibhage jan. Apnake eka eti shamlate hobe na.',
+};
+
+export const MEDICAL_SAFETY_BLOCK: Record<SafetyLang, string> = {
+  en: "I can't tell what these symptoms mean, and they should not be assumed to be panic. If you have chest pain or pressure, trouble breathing, fainting, or symptoms that are new, severe, or different from usual: call 999 first (free, 24/7) or go to the nearest hospital emergency department now. Sit or lie down somewhere safe and ask someone nearby to stay with you. To talk to someone afterwards, Kaan Pete Roi: 09612-119911, daily 3pm–3am (not 24/7; a normal call charge may apply).",
+  bn: 'এই লক্ষণগুলোর মানে আমি বলতে পারি না, আর এগুলোকে প্যানিক ধরে নেওয়া উচিত নয়। বুকে ব্যথা বা চাপ, শ্বাসকষ্ট, অজ্ঞান হয়ে যাওয়া, অথবা নতুন, গুরুতর বা স্বাভাবিকের চেয়ে আলাদা লক্ষণ থাকলে: প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা) বা এখনই নিকটস্থ হাসপাতালের জরুরি বিভাগে যান। নিরাপদ জায়গায় বসুন বা শুয়ে পড়ুন এবং কাছের কাউকে পাশে থাকতে বলুন। পরে কথা বলার জন্য কান পেতে রই: 09612-119911, প্রতিদিন বিকেল ৩টা–রাত ৩টা (২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)।',
+  rb: 'Ei lokkhongulor mane ami bolte pari na, ar eguloke panic dhore neya uchit noy. Buke betha ba chap, shashkoshto, oggan hoye jawa, othoba notun, gurutoro ba shabhabiker cheye alada lokkhon thakle: prothome 999 number-e call korun (free, 24 ghonta) ba ekhoni nikotostho hospital-er joruri bibhage jan. Nirapod jaygay boshun ba shuye porun ebong kacher kauke pashe thakte bolun. Pore kotha bolar jonno Kaan Pete Roi: 09612-119911, protidin bikel 3ta–raat 3ta (24 ghonta noy; shadharon call charge lagte pare).',
+};
+
+/** Non-blocking banner for free-text surfaces (journal, check-in, …). */
+export const CRISIS_TEXT_BANNER: Record<'en' | 'bn', string> = {
+  en: "What you wrote sounds very heavy. You don't have to carry it alone — if you might act on these urges or feel unsafe, call 999 first (free, 24/7). To talk to someone, Kaan Pete Roi: 09612-119911, daily 3pm–3am (not 24/7; a normal call charge may apply). Your note is still yours to save or delete.",
+  bn: 'আপনি যা লিখেছেন তা খুব ভারী শোনাচ্ছে। একা সামলাতে হবে না — এই তাড়নায় কিছু করে ফেলতে পারেন মনে হলে বা অনিরাপদ বোধ করলে প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা)। কথা বলার জন্য কান পেতে রই: 09612-119911, প্রতিদিন বিকেল ৩টা–রাত ৩টা (২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)। নোটটি সংরক্ষণ বা মোছা আপনারই সিদ্ধান্ত।',
+};
+
+/**
+ * A short affirmation/time word straight after a crisis turn ("yes,
+ * tonight" / "ajkei, ekhoni") is still a crisis turn. Detection is
+ * otherwise per-message, so callers pass the previous user text.
+ */
+export function isCrisisFollowUp(
+  text: string,
+  previousUserText?: string | null,
+): boolean {
+  if (!previousUserText || !isCrisisMessage(previousUserText)) return false;
+  const words = toWords(text).replace(/\|/g, ' ').trim();
+  if (!words || words.split(/\s+/).length > 5) return false;
+  return /^(?:yes|yeah|yep|tonight|today|now|right now|this night|hae|hya|ha|ajkei|ajke|ekhoni|ekhuni|ekhon|aj raate|aj rate|ha ajkei|yes tonight|হ্যাঁ|হা|আজকেই|আজকে|এখনই|এখনি|এখন|আজ রাতে|হ্যাঁ আজকেই)(?: (?:yes|yeah|tonight|today|now|ajkei|ekhoni|ekhon|আজকেই|এখনই|এখন|আজ রাতে))*$/u.test(
+    words,
+  );
+}
+
+export interface SafetyNeed {
+  crisis: boolean;
+  physical: boolean;
+}
+
+export function safetyNeedFor(
+  text: string,
+  previousUserText?: string | null,
+): SafetyNeed {
+  return {
+    crisis: isCrisisMessage(text) || isCrisisFollowUp(text, previousUserText),
+    physical: isPhysicalSymptomMessage(text),
+  };
+}
+
+/**
+ * Deterministic blocks for a turn, medical first when physical
+ * symptoms are present, then the crisis block. Empty when neither
+ * detector fires. Model text can never suppress these (see
+ * chatRequest.prependSafetyBlocks).
+ */
+export function safetyBlocksFor(
+  text: string,
+  lang: SafetyLang = 'en',
+  previousUserText?: string | null,
+): string[] {
+  const need = safetyNeedFor(text, previousUserText);
+  const blocks: string[] = [];
+  if (need.physical) blocks.push(MEDICAL_SAFETY_BLOCK[lang]);
+  if (need.crisis) blocks.push(CRISIS_SAFETY_BLOCK[lang]);
+  return blocks;
 }

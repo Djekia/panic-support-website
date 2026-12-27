@@ -20,7 +20,7 @@ const MOODS: {
   {
     id: 'calm',
     labelKey: 'dash.moodCalm',
-    color: 'text-glow-400',
+    color: 'text-glow-300',
     // Closed, resting eyes and a soft smile.
     face: (
       <path d="M7.5 10q1.5 1.4 3 0M13.5 10q1.5 1.4 3 0M8.5 14.5q3.5 3 7 0" />

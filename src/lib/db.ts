@@ -6,7 +6,6 @@ import {
   addDoc,
   collection,
   deleteDoc,
-  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -100,18 +99,6 @@ export async function replaceUserDoc(
   return setDoc(doc(db, 'users', uid, col, id), data as DocumentData);
 }
 
-/** Remove specific fields from a document (e.g. episode linkage). */
-export async function deleteUserDocFields(
-  uid: string,
-  col: string,
-  id: string,
-  fields: string[],
-) {
-  const patch: Record<string, unknown> = {};
-  for (const f of fields) patch[f] = deleteField();
-  return updateDoc(doc(db, 'users', uid, col, id), patch as DocumentData);
-}
-
 /** Read a single document with a fixed id (null when it does not exist). */
 export async function getUserDoc<T>(
   uid: string,
@@ -173,6 +160,24 @@ async function exportFirestore(
 export async function exportUserDataV2(uid: string | null): Promise<ExportV2> {
   const firestore = uid ? await exportFirestore(uid) : {};
   const { data: local, failedStores } = await exportLocalDataWithReport(uid);
+  // Caps honesty (P1-6): import accepts at most 100,000 cloud rows
+  // (and per-store local caps). An export beyond that must say so
+  // instead of producing a backup that cannot be restored.
+  const totalRows = Object.values(firestore).reduce(
+    (sum, rows) => sum + rows.length,
+    0,
+  );
+  const localOverCap = Object.entries(local).some(([id, value]) => {
+    if (!Array.isArray(value)) return false;
+    const cap =
+      id === 'trustedContactsLocal' || id === 'supportMessagesLocal'
+        ? 1000
+        : 50000;
+    return value.length > cap;
+  });
+  if (totalRows > 100000 || localOverCap) {
+    failedStores.push('backupTooLargeToRestore');
+  }
   return {
     schemaVersion: 2,
     app: 'panic-support-website',
@@ -278,6 +283,8 @@ export interface ImportResult {
   localStores: string[];
   /** Rows skipped because they were deleted after the backup was made. */
   skippedDeleted: number;
+  /** Rows skipped because the existing record is newer (P0-3). */
+  skippedNewer: number;
 }
 
 function rowTimestamp(row: ImportRow): number {
@@ -289,11 +296,18 @@ function rowTimestamp(row: ImportRow): number {
 async function importFirestore(
   uid: string,
   collections: Record<string, ImportRow[]>,
-  opts: { allowResurrectDeleted?: boolean; exportedAt?: number | null },
-): Promise<{ counts: Record<string, number>; skippedDeleted: number }> {
-  const tombstones = opts.allowResurrectDeleted
-    ? null
-    : await readTombstones(uid);
+  opts: {
+    allowResurrectDeleted?: boolean;
+    /** Restore ONLY rows skipped as deleted (second pass). */
+    onlyResurrectDeleted?: boolean;
+    exportedAt?: number | null;
+  },
+): Promise<{
+  counts: Record<string, number>;
+  skippedDeleted: number;
+  skippedNewer: number;
+}> {
+  const tombstones = await readTombstones(uid);
   const deletedHashes = new Set(tombstones?.deletedHashes ?? []);
   // Check-ins deleted on any device stay deleted unless recreated newer.
   let deletedCheckinDates: Record<string, number> = {};
@@ -318,9 +332,27 @@ async function importFirestore(
 
   const counts: Record<string, number> = {};
   let skippedDeleted = 0;
+  let skippedNewer = 0;
   for (const [col, rows] of Object.entries(collections)) {
+    if (rows.length === 0) {
+      counts[col] = 0;
+      continue;
+    }
+    // Existing records, for keep-newer: importing an older backup
+    // must never roll back newer edits (P0-3). A failed read aborts
+    // before any write to this collection rather than guessing.
+    const existingById = new Map(
+      (await listUserDocs(uid, col)).map((doc) => [
+        String(doc.id),
+        doc as ImportRow,
+      ]),
+    );
     let written = 0;
-    const prepared: { id: string; fields: Record<string, unknown> }[] = [];
+    const prepared: {
+      id: string;
+      fields: Record<string, unknown>;
+      merge: boolean;
+    }[] = [];
     for (const row of rows) {
       const { id: rawId, ...fields } = row;
       let id =
@@ -330,24 +362,34 @@ async function importFirestore(
       if (col === 'dailyCheckins' && typeof row.date === 'string')
         id = row.date;
       if (col === 'settings' && id === 'dataTombstones') {
+        continue; // never imported, not a deleted user record
+      }
+      const wasDeleted =
+        (tombstones !== null &&
+          deletedHashes.has(tombstoneHash(col, id)) &&
+          rowTimestamp(row) <= tombstones.wipedAt) ||
+        (col === 'dailyCheckins' &&
+          typeof row.date === 'string' &&
+          (deletedCheckinDates[row.date] ?? 0) > rowTimestamp(row));
+      if (wasDeleted && !opts.allowResurrectDeleted) {
         skippedDeleted += 1;
         continue;
       }
-      if (
-        tombstones &&
-        deletedHashes.has(tombstoneHash(col, id)) &&
-        rowTimestamp(row) <= tombstones.wipedAt
-      ) {
-        skippedDeleted += 1;
+      if (opts.onlyResurrectDeleted && !wasDeleted) {
+        // Second pass restores only the skipped-deleted subset; it
+        // must not re-overwrite everything else with the stale
+        // backup (P0-3).
         continue;
       }
+      // Keep-newer: an existing record edited after the backup row
+      // wins. Timestamp-less rows never overwrite an existing doc.
+      const existing = existingById.get(id);
       if (
-        col === 'dailyCheckins' &&
-        typeof row.date === 'string' &&
-        (deletedCheckinDates[row.date] ?? 0) > rowTimestamp(row) &&
-        !opts.allowResurrectDeleted
+        existing &&
+        (rowTimestamp(existing) > rowTimestamp(row) ||
+          (rowTimestamp(row) === 0 && rowTimestamp(existing) === 0))
       ) {
-        skippedDeleted += 1;
+        skippedNewer += 1;
         continue;
       }
       // A synced API key is never imported (exports redact it anyway),
@@ -392,21 +434,67 @@ async function importFirestore(
             ? fields.createdAt
             : Date.now();
       }
-      prepared.push({ id, fields });
+      // Tombstone docs: union with the current maps (a restore must
+      // not clear deletions made after the backup) and replace, so
+      // nested keys actually reflect the union (P1-4).
+      const isTombstoneDoc =
+        col === 'settings' &&
+        (id === 'deletedCheckins' ||
+          id === 'deletedEpisodes' ||
+          id === 'deletedRoutine');
+      if (isTombstoneDoc && existing) {
+        for (const mapField of ['dates', 'ids'] as const) {
+          const cur = existing[mapField];
+          const inc = fields[mapField];
+          if (
+            cur &&
+            typeof cur === 'object' &&
+            inc &&
+            typeof inc === 'object'
+          ) {
+            const union: Record<string, number> = {
+              ...(cur as Record<string, number>),
+            };
+            for (const [k, v] of Object.entries(
+              inc as Record<string, number>,
+            )) {
+              union[k] = Math.max(union[k] ?? 0, v);
+            }
+            fields[mapField] = union;
+          }
+        }
+        fields.updatedAt = Math.max(
+          typeof fields.updatedAt === 'number' ? fields.updatedAt : 0,
+          rowTimestamp(existing),
+        );
+      }
+      prepared.push({
+        id,
+        fields,
+        // Replace canonical/record docs exactly so fields deleted
+        // since the backup do not resurrect via merge; fixed
+        // settings docs (except tombstones) keep merge so sibling
+        // fields a backup predates survive.
+        merge: col === 'settings' && !isTombstoneDoc,
+      });
     }
     for (let i = 0; i < prepared.length; i += 400) {
       const batch = writeBatch(db);
-      for (const { id, fields } of prepared.slice(i, i + 400)) {
-        batch.set(doc(db, 'users', uid, col, id), fields as DocumentData, {
-          merge: true,
-        });
+      for (const { id, fields, merge } of prepared.slice(i, i + 400)) {
+        if (merge) {
+          batch.set(doc(db, 'users', uid, col, id), fields as DocumentData, {
+            merge: true,
+          });
+        } else {
+          batch.set(doc(db, 'users', uid, col, id), fields as DocumentData);
+        }
         written += 1;
       }
       await batch.commit();
     }
     counts[col] = written;
   }
-  return { counts, skippedDeleted };
+  return { counts, skippedDeleted, skippedNewer };
 }
 
 /**
@@ -419,47 +507,43 @@ async function importFirestore(
 export async function importUserDataV2(
   uid: string | null,
   data: unknown,
-  opts: { allowResurrectDeleted?: boolean } = {},
+  opts: {
+    allowResurrectDeleted?: boolean;
+    onlyResurrectDeleted?: boolean;
+  } = {},
 ): Promise<ImportResult> {
   const backup = validateBackup(data);
   let counts: Record<string, number> = {};
   let skippedDeleted = 0;
+  let skippedNewer = 0;
   if (uid) {
-    ({ counts, skippedDeleted } = await importFirestore(uid, backup.firestore, {
-      ...opts,
-      exportedAt: backup.exportedAt,
-    }));
+    ({ counts, skippedDeleted, skippedNewer } = await importFirestore(
+      uid,
+      backup.firestore,
+      { ...opts, exportedAt: backup.exportedAt },
+    ));
   }
   let localStores: string[] = [];
-  const tombstones =
-    uid && !opts.allowResurrectDeleted ? await readTombstones(uid) : null;
-  if (
-    tombstones &&
-    backup.exportedAt !== null &&
-    backup.exportedAt <= tombstones.wipedAt &&
-    Object.keys(backup.local).length > 0
+  const tombstones = uid ? await readTombstones(uid) : null;
+  // Pre-wipe local section: restoring it would resurrect deleted
+  // local data. A missing exportedAt cannot prove the backup
+  // postdates the wipe, so it is treated as pre-wipe too (P1-6).
+  const localPreWipe =
+    tombstones !== null &&
+    (backup.exportedAt === null || backup.exportedAt <= tombstones.wipedAt);
+  if (localPreWipe && Object.keys(backup.local).length > 0) {
+    if (opts.allowResurrectDeleted) {
+      localStores = await importLocalData(uid, backup.local);
+    } else {
+      // Count skipped local stores (Settings copy says stores).
+      skippedDeleted += Object.keys(backup.local).length;
+    }
+  } else if (
+    Object.keys(backup.local).length > 0 &&
+    !opts.onlyResurrectDeleted
   ) {
-    // Pre-wipe local section: restoring it would resurrect deleted
-    // local data. Count it as skipped; the caller can ask the user
-    // and retry with allowResurrectDeleted.
-    skippedDeleted += Object.keys(backup.local).length;
-  } else if (Object.keys(backup.local).length > 0) {
     localStores = await importLocalData(uid, backup.local);
   }
-  return { counts, localStores, skippedDeleted };
+  return { counts, localStores, skippedDeleted, skippedNewer };
 }
 
-/**
- * Backwards-compatible import for the existing Settings flow
- * (collections only). New code should use importUserDataV2.
- */
-export async function importUserData(
-  uid: string,
-  data: Record<string, Record<string, unknown>[]>,
-): Promise<Record<string, number>> {
-  const validated = validateBackup(data);
-  const { counts } = await importFirestore(uid, validated.firestore, {
-    exportedAt: validated.exportedAt,
-  });
-  return counts;
-}

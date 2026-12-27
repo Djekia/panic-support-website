@@ -400,9 +400,9 @@ export default function PanicMode({
     >
       <div className="ambient" aria-hidden="true" />
       <div className="relative mx-auto max-w-4xl px-4 pt-6 pb-16 sm:px-6 lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div>
-            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-glow-400">
+            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-glow-300">
               {t('panic.youAreHere')}
             </p>
             <h1 id="panic-mode-title" className="font-display text-3xl font-medium text-mist-50">
@@ -412,12 +412,12 @@ export default function PanicMode({
               {t('panic.feelingPass')}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-start sm:self-auto">
             {onReachSomeone && (
               <button
                 type="button"
                 onClick={onReachSomeone}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-rosesoft-300/40 bg-rosesoft-300/15 px-3 text-xs font-semibold text-rosesoft-300 hover:bg-rosesoft-300/25"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rosesoft-300/40 bg-rosesoft-300/15 px-3.5 text-sm font-semibold text-rosesoft-300 hover:bg-rosesoft-300/25"
               >
                 <IconHeart className="h-3.5 w-3.5" />
                 {t('panic.reachSomeone')}
@@ -454,14 +454,14 @@ export default function PanicMode({
               href="tel:999"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rosesoft-300/50 bg-rosesoft-300/20 px-4 text-sm font-semibold text-rosesoft-300 hover:bg-rosesoft-300/30"
             >
-              <IconHeart className="h-4 w-4" />
+              <IconHeart className="h-4 w-4 shrink-0" />
               {t('panic.call999')}
             </a>
             <a
               href="tel:09612119911"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-night-700/70 px-4 text-sm font-semibold text-mist-100 hover:bg-night-850"
             >
-              <IconHeart className="h-4 w-4" />
+              <IconHeart className="h-4 w-4 shrink-0" />
               {t('panic.callKaan')}
             </a>
             {onReachSomeone && (
@@ -491,7 +491,7 @@ export default function PanicMode({
               type="button"
               onClick={() => setFocusTool(tab.id)}
               aria-pressed={focusTool === tab.id}
-              className={`min-h-10 rounded-full border px-3.5 text-xs font-semibold ${
+              className={`min-h-11 rounded-full border px-3.5 text-xs font-semibold ${
                 focusTool === tab.id
                   ? 'border-glow-400 bg-glow-500/20 text-glow-300'
                   : 'border-night-700 text-mist-500 hover:text-mist-100'
@@ -509,6 +509,12 @@ export default function PanicMode({
                 <IconWave className="h-4 w-4 text-glow-300" />
                 {t('panic.breathingGuide')}
               </h2>
+              <p className="mb-3 text-sm leading-relaxed text-mist-300">
+                {tr(
+                  'Sit or lie somewhere safe; never do this while driving. Stop if you feel pain, dizziness, chest pain, trouble breathing, or faintness — worrying symptoms mean call 999 first or seek urgent care.',
+                  'নিরাপদ জায়গায় বসুন বা শুয়ে পড়ুন; গাড়ি চালানোর সময় কখনো করবেন না। ব্যথা, মাথা ঘোরা, বুকে ব্যথা, শ্বাসকষ্ট বা অজ্ঞান ভাব হলে থামুন — উদ্বেগজনক লক্ষণ থাকলে প্রথমে 999-এ কল করুন বা জরুরি চিকিৎসা নিন।',
+                )}
+              </p>
               <BreathingGuide />
             </Card>
           )}

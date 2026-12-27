@@ -19,23 +19,26 @@ import {
   DUA_YUNUS_AUDIO,
   DUAS,
   FAITH_INTRO,
+  FAITH_INTRO_BN,
   ISME_AZAM_QURAN_READINGS,
   ISME_AZAM_SUPPLICATIONS,
   QURAN_READINGS,
   VERSE,
 } from '../data/faith';
-import { MOTIVATIONAL_NOTES } from '../data/motivationalNotes';
+import {
+  MOTIVATIONAL_NOTES,
+} from '../data/motivationalNotes';
 import { MOTIVATIONAL_WEB_NOTES, SHEIKH_WEB_NOTES } from '../data/webNotes';
 import {
   VERIFIED_QURAN_VERSES,
   fetchTimedQuranAyah,
   pickTimedItem,
-  timeWindowLabel,
   type VerifiedQuranQuote,
 } from '../lib/timedQuotes';
 import WebNotes from './WebNotes';
 import {
   Card,
+  CrisisTextBanner,
   EmptyState,
   Field,
   LoadErrorNotice,
@@ -52,6 +55,9 @@ import { useIslamicComfort } from '../context/IslamicComfortContext';
 import DhikrCounter from './DhikrCounter';
 import FaithChooser from './FaithChooser';
 import FaithPathSection from './FaithPathSection';
+
+const BN_TRANSLATION_NOTE =
+  'বাংলা অনুবাদ এখনো যোগ করা হয়নি; নিচে ইংরেজি অনুবাদ দেওয়া আছে।';
 
 function QuranCard({
   title,
@@ -72,6 +78,7 @@ function QuranCard({
   audioLabel: string;
   className?: string;
 }) {
+  const { tr, language } = useLanguage();
   return (
     <Card className={className}>
       <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-glow-300">
@@ -85,6 +92,9 @@ function QuranCard({
       >
         {arabic}
       </p>
+      {language === 'bn' && (
+        <p className="mb-2 text-xs text-mist-500">{BN_TRANSLATION_NOTE}</p>
+      )}
       <p className="mb-4 text-base leading-relaxed text-mist-300">{english}</p>
       <audio
         className="audio-player mb-3 w-full"
@@ -93,17 +103,23 @@ function QuranCard({
         aria-label={audioLabel}
         src={audioUrl}
       >
-        Your browser does not support audio playback.
+        {tr(
+          'Your browser does not support audio playback.',
+          'আপনার ব্রাউজার অডিও চালানো সমর্থন করে না।',
+        )}
       </audio>
       <p className="text-xs text-mist-500">
-        Arabic recitation by Mishari Alafasy. English translation: Sahih International.{' '}
+        {tr(
+          'Arabic recitation by Mishari Alafasy. English translation: Sahih International.',
+          'আরবি তিলাওয়াত: মিশারি আলাফাসি। ইংরেজি অনুবাদ: সহিহ ইন্টারন্যাশনাল।',
+        )}{' '}
         <a
           href={sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2 hover:decoration-glow-300"
+          className="inline-flex min-h-11 items-center font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2 hover:decoration-glow-300"
         >
-          View source
+          {tr('View source', 'সূত্র দেখুন')}
         </a>
       </p>
     </Card>
@@ -112,7 +128,7 @@ function QuranCard({
 
 export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}) {
   const { user } = useAuth();
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
   // Faith content is hidden until the user self-selects a path
   // (#350); islamicOptedIn is true only for the Islam path.
   const { faithChoice, optedIn: islamicOptedIn } = useIslamicComfort();
@@ -121,23 +137,38 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
   const { items: adminContent } = useSiteContent(['faith', 'motivational']);
 
   const adminFaithNotes = useMemo(
-    () => adminContent.filter((item) => item.section === 'faith'),
-    [adminContent],
+    () =>
+      adminContent.filter(
+        (item) =>
+          item.section === 'faith' &&
+          // Tagged items only for the chosen path; untagged legacy
+          // faith items were shown under Islam, so keep that gate.
+          (item.faithPath
+            ? item.faithPath === faithChoice
+            : faithChoice === 'islam'),
+      ),
+    [adminContent, faithChoice],
   );
 
   const motivationalPool = useMemo(
     () => [
       ...adminContent
-        .filter((item) => item.section === 'motivational')
+        .filter(
+          (item) =>
+            item.section === 'motivational' &&
+            (!item.faithPath || item.faithPath === faithChoice),
+        )
         .map((item) => ({
           id: item.id,
           label: item.subtitle || item.title,
+          labelBn: item.subtitleBn || item.titleBn || undefined,
           text: item.body,
+          textBn: item.bodyBn || undefined,
           tone: 'gentle' as const,
         })),
       ...MOTIVATIONAL_NOTES,
     ],
-    [adminContent],
+    [adminContent, faithChoice],
   );
 
   const newestFirst = [...items].sort(
@@ -169,7 +200,15 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
   }, [islamicOptedIn, quranOffset, now]);
 
   const timedMotivation = pickTimedItem(motivationalPool, motiveOffset, now);
-  const windowLabel = timeWindowLabel(new Date(now));
+  const windowHour = new Date(now).getHours();
+  const windowLabel =
+    windowHour < 12
+      ? tr('Morning reflection', 'সকালের ভাবনা')
+      : windowHour < 17
+        ? tr('Afternoon reflection', 'দুপুরের ভাবনা')
+        : windowHour < 21
+          ? tr('Evening reflection', 'সন্ধ্যার ভাবনা')
+          : tr('Night reflection', 'রাতের ভাবনা');
 
   const [text, setText] = useState('');
   const [kind, setKind] = useState<'gratitude' | 'note'>('gratitude');
@@ -184,19 +223,33 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
       await addItem(uid, 'faithNotes', { kind, text: text.trim() });
       setText('');
     } catch {
-      setError("Couldn't save this entry. Your text is still here — please try again.");
+      setError(
+        tr(
+          "Couldn't save this entry. Your text is still here — please try again.",
+          'এই লেখাটি সংরক্ষণ করা যায়নি। আপনার লেখা এখানেই আছে — আবার চেষ্টা করুন।',
+        ),
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const remove = async (id: string) => {
-    if (!uid || !(await confirmDialog('Delete this entry?'))) return;
+    if (
+      !uid ||
+      !(await confirmDialog(tr('Delete this entry?', 'এই লেখাটি মুছবেন?')))
+    )
+      return;
     setError(null);
     try {
       await deleteItem(uid, 'faithNotes', id);
     } catch {
-      setError("Couldn't delete this entry. Please try again.");
+      setError(
+        tr(
+          "Couldn't delete this entry. Please try again.",
+          'এই লেখাটি মোছা যায়নি। আবার চেষ্টা করুন।',
+        ),
+      );
     }
   };
 
@@ -224,29 +277,47 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
         }
       />
       <LoadErrorNotice message={loadError} />
-      <p className="mb-6 text-sm leading-relaxed text-mist-500">{FAITH_INTRO}</p>
+      <p className="mb-6 text-sm leading-relaxed text-mist-500">
+        {language === 'bn' ? FAITH_INTRO_BN : FAITH_INTRO}
+      </p>
 
       {/* Auto-updating Timed Spotlights (Motivational + Verified Qur'an side by side) */}
       <div className={`mb-8 grid gap-4 ${islamicOptedIn ? 'lg:grid-cols-2' : ''}`}>
         <Card className="flex flex-col border-glow-400/25 bg-glow-500/10">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-glow-300">
-              {windowLabel} · Motivational
+              {windowLabel} · {tr('Motivational', 'অনুপ্রেরণা')}
             </span>
             <button
               type="button"
               onClick={() => setMotiveOffset((o) => o + 1)}
-              className="rounded-full border border-glow-400/35 px-3 py-1 text-xs font-medium text-glow-300 hover:bg-glow-500/15"
+              className="inline-flex min-h-11 items-center rounded-full border border-glow-400/35 px-3.5 text-xs font-medium text-glow-300 hover:bg-glow-500/15"
             >
-              Next quote
+              {tr('Next quote', 'পরের উক্তি')}
             </button>
           </div>
-          <p className="mb-1 text-xs font-medium text-mist-500">{timedMotivation.label}</p>
-          <p className="font-display text-lg leading-relaxed text-mist-50">
-            “{timedMotivation.text}”
+          <p className="mb-1 text-xs font-medium text-mist-500">
+            {language === 'bn' && timedMotivation.labelBn
+              ? timedMotivation.labelBn
+              : timedMotivation.label}
           </p>
+          <p className="font-display text-lg leading-relaxed text-mist-50">
+            “
+            {language === 'bn' && timedMotivation.textBn
+              ? timedMotivation.textBn
+              : timedMotivation.text}
+            ”
+          </p>
+          {language === 'bn' && !timedMotivation.textBn && (
+            <p className="mt-1 text-xs text-mist-500">
+              বাংলা অনুবাদ এখনো যোগ করা হয়নি; ওপরে ইংরেজি দেওয়া আছে।
+            </p>
+          )}
           <p className="mt-auto pt-3 text-[11px] text-mist-600">
-            Auto-rotates hourly · non-religious support note
+            {tr(
+              'Auto-rotates hourly · non-religious support note',
+              'প্রতি ঘণ্টায় নিজে বদলায় · ধর্মনিরপেক্ষ সহায়ক নোট',
+            )}
           </p>
         </Card>
 
@@ -259,9 +330,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
             <button
               type="button"
               onClick={() => setQuranOffset((o) => o + 1)}
-              className="rounded-full border border-glow-400/35 px-3 py-1 text-xs font-medium text-glow-300 hover:bg-glow-500/15"
+              className="inline-flex min-h-11 items-center rounded-full border border-glow-400/35 px-3.5 text-xs font-medium text-glow-300 hover:bg-glow-500/15"
             >
-              Next ayah
+              {tr('Next ayah', 'পরের আয়াত')}
             </button>
           </div>
           <p
@@ -271,6 +342,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
           >
             {timedQuran.arabic}
           </p>
+          {language === 'bn' && (
+            <p className="mb-1 text-xs text-mist-500">{BN_TRANSLATION_NOTE}</p>
+          )}
           <p className="mb-3 text-sm italic leading-relaxed text-mist-100">
             “{timedQuran.english}”
           </p>
@@ -279,21 +353,27 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
               className="audio-player mb-2 w-full"
               controls
               preload="none"
-              aria-label={`Listen to ${timedQuran.reference}`}
+              aria-label={tr(
+                `Listen to ${timedQuran.reference}`,
+                `${timedQuran.reference} শুনুন`,
+              )}
               src={timedQuran.audioUrl}
             />
           )}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-mist-500">
             <span>
-              {quranSource === 'live' ? 'Synced via AlQuran Cloud' : 'Verified offline collection'} · Sahih International
+              {quranSource === 'live'
+                ? tr('Synced via AlQuran Cloud', 'AlQuran Cloud থেকে সিঙ্ক করা')
+                : tr('Verified offline collection', 'যাচাই করা অফলাইন সংগ্রহ')}{' '}
+              · Sahih International
             </span>
             <a
               href={timedQuran.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-glow-300 underline"
+              className="inline-flex min-h-11 items-center font-medium text-glow-300 underline"
             >
-              Source ↗
+              {tr('Source ↗', 'সূত্র ↗')}
             </a>
           </div>
         </Card>
@@ -306,23 +386,38 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
           'কঠিন মুহূর্তে সবার জন্য সাধারণ সহায়ক নোট — নিচের ধর্ম ও ভাবনার বিষয়বস্তু থেকে আলাদা।',
         )}
       >
-        Motivational notes
+        {tr('Motivational notes', 'অনুপ্রেরণামূলক নোট')}
       </SectionTitle>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {motivationalPool.map((note) => (
           <Card key={note.id}>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-glow-300">
-              {note.label}
+              {language === 'bn' && note.labelBn ? note.labelBn : note.label}
             </p>
-            <p className="text-base leading-relaxed text-mist-100">{note.text}</p>
+            <p className="text-base leading-relaxed text-mist-100">
+              {language === 'bn' && note.textBn ? note.textBn : note.text}
+            </p>
+            {language === 'bn' && !note.textBn && (
+              <p className="mt-1 text-xs text-mist-500">
+                বাংলা অনুবাদ এখনো যোগ করা হয়নি; ওপরে ইংরেজি দেওয়া আছে।
+              </p>
+            )}
           </Card>
         ))}
       </div>
 
-      <SectionTitle sub="Short summaries from motivational speakers, with links to the original web sources.">
-        Notes from motivational speakers
+      <SectionTitle
+        sub={tr(
+          'Short summaries from motivational speakers, with links to the original web sources.',
+          'অনুপ্রেরণাদায়ী বক্তাদের সংক্ষিপ্ত সারসংক্ষেপ, মূল ওয়েব সূত্রের লিংকসহ।',
+        )}
+      >
+        {tr('Notes from motivational speakers', 'অনুপ্রেরণাদায়ী বক্তাদের নোট')}
       </SectionTitle>
-      <WebNotes notes={MOTIVATIONAL_WEB_NOTES} ariaLabel="motivational speaker notes" />
+      <WebNotes
+        notes={MOTIVATIONAL_WEB_NOTES}
+        ariaLabel={tr('motivational speaker notes', 'অনুপ্রেরণাদায়ী বক্তাদের নোট')}
+      />
 
       <SectionTitle
         sub={tr(
@@ -351,6 +446,15 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
         <FaithPathSection choice={faithChoice} />
       )}
 
+      {adminFaithNotes.length > 0 && faithChoice !== 'islam' && (
+        <div className="mb-8">
+          <AdminNoteCards
+            items={adminFaithNotes}
+            badgeLabel={tr('Faith update', 'বিশ্বাস হালনাগাদ')}
+          />
+        </div>
+      )}
+
       {islamicOptedIn && (
         <>
           <SectionTitle
@@ -362,21 +466,37 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
             {tr('Islamic reflections', 'ইসলামিক ভাবনা')}
           </SectionTitle>
 
-      <SectionTitle sub="Tap to count, one-handed, at your own pace. No streaks or scores.">
-        Dhikr counter
+      <SectionTitle
+        sub={tr(
+          'Tap to count, one-handed, at your own pace. No streaks or scores.',
+          'ট্যাপ করে গুনুন, এক হাতে, নিজের গতিতে। কোনো স্ট্রিক বা স্কোর নেই।',
+        )}
+      >
+        {tr('Dhikr counter', 'জিকির কাউন্টার')}
       </SectionTitle>
       <DhikrCounter />
 
       {adminFaithNotes.length > 0 && (
         <div className="mb-8">
-          <AdminNoteCards items={adminFaithNotes} badgeLabel="Faith update" />
+          <AdminNoteCards
+            items={adminFaithNotes}
+            badgeLabel={tr('Faith update', 'বিশ্বাস হালনাগাদ')}
+          />
         </div>
       )}
 
-      <SectionTitle sub="Short summaries from sheikhs and scholars, with links to the original web sources. For practicing Muslim users who choose to read them.">
-        Notes from sheikhs
+      <SectionTitle
+        sub={tr(
+          'Short summaries from sheikhs and scholars, with links to the original web sources. For practicing Muslim users who choose to read them.',
+          'শায়খ ও আলেমদের সংক্ষিপ্ত সারসংক্ষেপ, মূল ওয়েব সূত্রের লিংকসহ। যেসব অনুশীলনকারী মুসলিম ব্যবহারকারী পড়তে চান, তাদের জন্য।',
+        )}
+      >
+        {tr('Notes from sheikhs', 'শায়খদের নোট')}
       </SectionTitle>
-      <WebNotes notes={SHEIKH_WEB_NOTES} ariaLabel="sheikh notes" />
+      <WebNotes
+        notes={SHEIKH_WEB_NOTES}
+        ariaLabel={tr('sheikh notes', 'শায়খদের নোট')}
+      />
 
       {/* Fixed verified verse */}
       <Card className="mb-6 border-glow-400/25">
@@ -386,6 +506,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
         <p dir="rtl" lang="ar" className="font-arabic mb-4 text-right text-2xl leading-[2.1] text-mist-50 sm:text-3xl">
           {VERSE.arabic}
         </p>
+        {language === 'bn' && (
+          <p className="mb-1 text-xs text-mist-500">{BN_TRANSLATION_NOTE}</p>
+        )}
         <p className="mb-4 text-base italic leading-relaxed text-mist-100">
           “{VERSE.english}”
         </p>
@@ -394,28 +517,28 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
           className="audio-player mb-3 w-full"
           controls
           preload="none"
-          aria-label="Listen to Surah Ash-Sharh"
+          aria-label={tr('Listen to Surah Ash-Sharh', 'সূরা আশ-শারহ শুনুন')}
           src="https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/94.mp3"
         >
-          Your browser does not support audio playback.
+          {tr('Your browser does not support audio playback.', 'আপনার ব্রাউজার অডিও চালানো সমর্থন করে না.')}
         </audio>
         <a
           href={VERSE.sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 inline-block text-sm font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2"
+          className="inline-flex min-h-11 items-center mt-1 inline-block text-sm font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2"
         >
           {VERSE.sourceLabel} ↗
         </a>
       </Card>
 
-      <SectionTitle sub="A verse of remembrance with its own recitation.">
-        Ayatul Kursi
+      <SectionTitle sub={tr('A verse of remembrance with its own recitation.', 'নিজস্ব তিলাওয়াতসহ স্মরণের একটি আয়াত।')}>
+        {tr('Ayatul Kursi', 'আয়াতুল কুরসি')}
       </SectionTitle>
       <QuranCard {...AYATUL_KURSI} className="mb-8" />
 
-      <SectionTitle sub="Al-Ikhlas, Al-Falaq, and An-Nas.">
-        The 3 Quls
+      <SectionTitle sub={tr('Al-Ikhlas, Al-Falaq, and An-Nas.', 'আল-ইখলাস, আল-ফালাক ও আন-নাস।')}>
+        {tr('The 3 Quls', '৩ কুল')}
       </SectionTitle>
       <div className="mb-8 grid gap-3 lg:grid-cols-2">
         {QURAN_READINGS.filter((reading) =>
@@ -425,8 +548,8 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
         ))}
       </div>
 
-      <SectionTitle sub="Short Surahs for recitation and reflection.">
-        More Surahs
+      <SectionTitle sub={tr('Short Surahs for recitation and reflection.', 'তিলাওয়াত ও ভাবনার জন্য ছোট সূরা।')}>
+        {tr('More Surahs', 'আরও সূরা')}
       </SectionTitle>
       <div className="mb-8 grid gap-3 lg:grid-cols-2">
         {QURAN_READINGS.filter((reading) =>
@@ -436,8 +559,13 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
         ))}
       </div>
 
-      <SectionTitle sub="The supplication of Prophet Yunus (Jonah), from the Qur’an.">
-        Dua Yunus
+      <SectionTitle
+        sub={tr(
+          'The supplication of Prophet Yunus (Jonah), from the Qur’an.',
+          'কুরআন থেকে নবী ইউনুস (আ.)-এর দোয়া।',
+        )}
+      >
+        {tr('Dua Yunus', 'দোয়া ইউনুস')}
       </SectionTitle>
       <Card className="mb-8">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-glow-300">
@@ -447,6 +575,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
           {DUA_YUNUS.arabic}
         </p>
         <p className="mb-2 text-sm italic text-mist-500">{DUA_YUNUS.transliteration}</p>
+        {language === 'bn' && (
+          <p className="mb-1 text-xs text-mist-500">{BN_TRANSLATION_NOTE}</p>
+        )}
         <p className="mb-4 text-base leading-relaxed text-mist-300">
           “{DUA_YUNUS.translation}”
         </p>
@@ -454,26 +585,29 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
           className="audio-player mb-3 w-full"
           controls
           preload="none"
-          aria-label="Listen to the supplication of Prophet Yunus"
+          aria-label={tr('Listen to the supplication of Prophet Yunus', 'নবী ইউনুস (আ.)-এর দোয়া শুনুন')}
           src={DUA_YUNUS_AUDIO}
         >
-          Your browser does not support audio playback.
+          {tr('Your browser does not support audio playback.', 'আপনার ব্রাউজার অডিও চালানো সমর্থন করে না.')}
         </audio>
         <p className="text-xs text-mist-500">
-          Arabic recitation by Mishari Alafasy. English translation: Sahih International.{' '}
+{tr(
+            'Arabic recitation by Mishari Alafasy. English translation: Sahih International.',
+            'আরবি তিলাওয়াত: মিশারি আলাফাসি। ইংরেজি অনুবাদ: সহিহ ইন্টারন্যাশনাল।',
+          )}{' '}
           <a
             href="https://quran.com/21/87"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2"
+            className="inline-flex min-h-11 items-center font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2"
           >
-            View source
+            {tr('View source', 'সূত্র দেখুন')}
           </a>
         </p>
       </Card>
 
-      <SectionTitle sub="The supplications and Qur’anic passages you shared, with references.">
-        Ism-e-Azam
+      <SectionTitle sub={tr('The supplications and Qur’anic passages you shared, with references.', 'আপনার শেয়ার করা দোয়া ও কুরআনের অংশ, সূত্রসহ।')}>
+        {tr('Ism-e-Azam', 'ইসমে আজম')}
       </SectionTitle>
       <div className="mb-8 grid gap-3 lg:grid-cols-2">
         {ISME_AZAM_SUPPLICATIONS.map((dua) => (
@@ -491,6 +625,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
             >
               {dua.arabic}
             </p>
+            {language === 'bn' && !dua.banglaMeaning && (
+              <p className="mb-1 text-xs text-mist-500">{BN_TRANSLATION_NOTE}</p>
+            )}
             <p className="mb-4 text-base leading-relaxed text-mist-300">
               “{dua.english}”
             </p>
@@ -515,31 +652,37 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
                   aria-label={dua.audioLabel ?? `Listen to ${dua.title}`}
                   src={dua.audioUrl}
                 >
-                  Your browser does not support audio playback.
+                  {tr('Your browser does not support audio playback.', 'আপনার ব্রাউজার অডিও চালানো সমর্থন করে না.')}
                 </audio>
                 <p className="mb-2 text-xs text-mist-500">
-                  Arabic Qur’an recitation by Mishari Alafasy.
+                  {tr(
+                    'Arabic Qur’an recitation by Mishari Alafasy.',
+                    'আরবি কুরআন তিলাওয়াত: মিশারি আলাফাসি।',
+                  )}
                 </p>
               </>
             ) : (
               <p className="mb-3 text-sm leading-relaxed text-mist-500">
-                Trusted recitation audio has not been added for this hadith yet.
+                {tr(
+                  'Trusted recitation audio has not been added for this hadith yet.',
+                  'এই হাদিসের জন্য বিশ্বস্ত তিলাওয়াত অডিও এখনো যোগ করা হয়নি।',
+                )}
               </p>
             )}
             <a
               href={dua.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-glow-300 underline decoration-glow-300/40 underline-offset-2"
             >
-              Source and reference ↗
+              {tr('Source and reference ↗', 'সূত্র ও রেফারেন্স ↗')}
             </a>
           </Card>
         ))}
       </div>
 
-      <SectionTitle sub="Other verses you mentioned in connection with these names.">
-        More Qur’anic passages
+      <SectionTitle sub={tr('Other verses you mentioned in connection with these names.', 'এই নামগুলোর সঙ্গে সম্পর্কিত আপনার উল্লেখ করা অন্য আয়াত।')}>
+        {tr('More Qur’anic passages', 'কুরআনের আরও অংশ')}
       </SectionTitle>
       <div className="mb-8 grid gap-3 lg:grid-cols-2">
         {ISME_AZAM_QURAN_READINGS.map((reading) => (
@@ -547,8 +690,8 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
         ))}
       </div>
 
-      <SectionTitle sub="For moments of distress, with sources.">
-        Other duas
+      <SectionTitle sub={tr('For moments of distress, with sources.', 'কষ্টের মুহূর্তের জন্য, সূত্রসহ।')}>
+        {tr('Other duas', 'অন্যান্য দোয়া')}
       </SectionTitle>
       <div className="mb-8 grid gap-3 lg:grid-cols-2">
         {DUAS.map((d) => (
@@ -557,6 +700,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
               {d.arabic}
             </p>
             <p className="mb-2 text-sm italic text-mist-500">{d.transliteration}</p>
+            {language === 'bn' && (
+              <p className="mb-1 text-xs text-mist-500">{BN_TRANSLATION_NOTE}</p>
+            )}
             <p className="mb-2 text-base leading-relaxed text-mist-300">{d.translation}</p>
             <p className="text-xs text-mist-500">{d.source}</p>
           </Card>
@@ -567,7 +713,9 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
       )}
 
       {/* Gratitude + notes journal */}
-      <SectionTitle sub="Saved privately, only for you.">Reflection notes</SectionTitle>
+      <SectionTitle sub={tr('Saved privately, only for you.', 'ব্যক্তিগতভাবে সংরক্ষিত, শুধু আপনার জন্য।')}>
+        {tr('Reflection notes', 'ভাবনার নোট')}
+      </SectionTitle>
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         {!uid ? (
           <Card className="h-fit border-glow-400/25 bg-glow-500/10">
@@ -592,8 +740,8 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
           <div className="mb-3 flex gap-2">
             {(
               [
-                { id: 'gratitude', label: 'Gratitude' },
-                { id: 'note', label: 'Reflection' },
+                { id: 'gratitude', label: tr('Gratitude', 'কৃতজ্ঞতা') },
+                { id: 'note', label: tr('Reflection', 'ভাবনা') },
               ] as const
             ).map((k) => (
               <button
@@ -611,7 +759,11 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
             ))}
           </div>
           <Field
-            label={kind === 'gratitude' ? 'What are you grateful for today?' : 'Your reflection'}
+            label={
+              kind === 'gratitude'
+                ? tr('What are you grateful for today?', 'আজ কিসের জন্য কৃতজ্ঞ?')
+                : tr('Your reflection', 'আপনার ভাবনা')
+            }
           >
             <textarea
               rows={3}
@@ -619,13 +771,22 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
               onChange={(e) => setText(e.target.value)}
               placeholder={
                 kind === 'gratitude'
-                  ? 'e.g. A calm morning, a kind message…'
-                  : 'e.g. What did I learn about patience today?'
+                  ? tr(
+                      'e.g. A calm morning, a kind message…',
+                      'যেমন: শান্ত সকাল, সদয় একটি বার্তা…',
+                    )
+                  : tr(
+                      'e.g. What did I learn about patience today?',
+                      'যেমন: আজ ধৈর্য সম্পর্কে কী শিখলাম?',
+                    )
               }
             />
           </Field>
+          <CrisisTextBanner text={text} />
           <PrimaryButton onClick={save} disabled={busy || !text.trim()}>
-            {busy ? 'Saving…' : 'Save entry'}
+            {busy
+              ? tr('Saving…', 'সংরক্ষণ হচ্ছে…')
+              : tr('Save entry', 'লেখা সংরক্ষণ করুন')}
           </PrimaryButton>
           {error && (
             <p role="alert" className="mt-3 text-xs text-rosesoft-300">
@@ -640,15 +801,20 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
             <Card>
               <EmptyState
                 icon={<IconHands className="h-5 w-5" />}
-                title="No entries yet"
-                body="Gratitude and reflection, written in your own words, kept private."
+                title={tr('No entries yet', 'এখনো কোনো লেখা নেই')}
+                body={tr(
+                  'Gratitude and reflection, written in your own words, kept private.',
+                  'নিজের ভাষায় লেখা কৃতজ্ঞতা ও ভাবনা, ব্যক্তিগতভাবে রাখা।',
+                )}
               />
             </Card>
           ) : (
             <div className="space-y-3">
               {gratitude.length > 0 && (
                 <>
-                  <h3 className="text-sm font-semibold text-mist-300">Gratitude</h3>
+                  <h3 className="text-sm font-semibold text-mist-300">
+                    {tr('Gratitude', 'কৃতজ্ঞতা')}
+                  </h3>
                   {gratitude.map((g) => (
                     <Card key={g.id}>
                       <p className="mb-1 text-xs text-mist-600">{fmtDate(g.createdAt)}</p>
@@ -659,7 +825,7 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
                         onClick={() => remove(g.id)}
                         className="mt-2 inline-flex min-h-11 items-center px-2 text-xs text-rosesoft-300/80"
                       >
-                        Delete
+                        {tr('Delete', 'মুছুন')}
                       </button>
                     </Card>
                   ))}
@@ -667,7 +833,7 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
               )}
               {notes.length > 0 && (
                 <>
-                  <h3 className="mt-2 text-sm font-semibold text-mist-300">Reflections</h3>
+                  <h3 className="mt-2 text-sm font-semibold text-mist-300">{tr('Reflections', 'ভাবনা')}</h3>
                   {notes.map((n) => (
                     <Card key={n.id}>
                       <p className="mb-1 text-xs text-mist-600">{fmtDate(n.createdAt)}</p>
@@ -678,7 +844,7 @@ export default function FaithCorner({ onSignIn }: { onSignIn?: () => void } = {}
                         onClick={() => remove(n.id)}
                         className="mt-2 inline-flex min-h-11 items-center px-2 text-xs text-rosesoft-300/80"
                       >
-                        Delete
+                        {tr('Delete', 'মুছুন')}
                       </button>
                     </Card>
                   ))}

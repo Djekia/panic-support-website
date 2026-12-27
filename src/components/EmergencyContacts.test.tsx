@@ -170,7 +170,7 @@ describe('EmergencyContacts', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(/কান পেতে রই/).length).toBeGreaterThan(0);
     expect(
-      screen.getByText(/প্রতিদিন দুপুর ৩টা–রাত ৩টা \(২৪ ঘণ্টা নয়\)/),
+      screen.getByText(/প্রতিদিন বিকেল ৩টা–রাত ৩টা \(২৪ ঘণ্টা নয়\)/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'নিরাপত্তার নিয়ম' }),

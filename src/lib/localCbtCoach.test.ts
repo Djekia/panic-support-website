@@ -151,7 +151,10 @@ describe('offline guide conversations', () => {
   it.each(CONVERSATIONS)(
     'moves through %s step by step (%s)',
     (_, lang, messages, ids) => {
-      expect(path(messages)).toEqual(inLang(ids, lang));
+      // Reply language follows the UI: Bangla/Roman input is answered
+      // in Bangla script in a Bangla UI, English in an English UI.
+      const ui = lang === 'en' ? 'en' : 'bn';
+      expect(path(messages, ui)).toEqual(inLang(ids, ui));
     },
   );
 
@@ -167,7 +170,9 @@ describe('offline guide conversations', () => {
 
   it('does not ask for a number that is already in the first message', () => {
     expect(path(['I feel so heavy today, like 8/10'])).toEqual(['low.step en']);
-    expect(path(['mon kharap, 10 er moddhe 7'])).toEqual(['low.step rb']);
+    expect(path(['mon kharap, 10 er moddhe 7'], 'bn')).toEqual([
+      'low.step bn',
+    ]);
   });
 
   it('brings back the worry in the person’s own words', () => {
@@ -223,12 +228,32 @@ describe('offline guide conversations', () => {
   });
 
   it('lets panic interrupt another exercise', () => {
-    expect(path(['I am worried about work', "I can't breathe"])).toEqual(
+    expect(path(['I am worried about work', 'panic attack hocche'])).toEqual(
       inLang(['worry.predict', 'panic.see'], 'en'),
     );
-    expect(path(['mon kharap', 'dom bondho hoye ashche'])).toEqual(
-      inLang(['low.heavy', 'panic.see'], 'rb'),
-    );
+  });
+
+  it('gives 999-first medical guidance for physical symptoms, before grounding', () => {
+    for (const [text, ui] of [
+      ["I can't breathe", 'en'],
+      ['chest pain, cannot breathe', 'en'],
+      ['buke betha, dom nite parchi na', 'bn'],
+      ['বুকে ব্যথা, শ্বাস নিতে পারছি না', 'bn'],
+      ['My chest feels tight and I feel on edge', 'en'],
+    ] as const) {
+      const reply = generateLocalCbtReply(text, { language: ui });
+      expect(reply, text).toContain('999');
+      expect(reply.indexOf('999')).toBeLessThan(reply.indexOf('09612-119911'));
+      expect(reply).toContain('09612-119911');
+      expect(reply).not.toContain('5 things');
+    }
+    // In a Bangla UI the medical block is Bangla (বিকেল, charge caveat).
+    const bn = generateLocalCbtReply('buke betha, dom nite parchi na', {
+      language: 'bn',
+    });
+    expect(bn).toContain('প্রথমে 999-এ কল করুন');
+    expect(bn).toContain('বিকেল ৩টা');
+    expect(bn).toContain('সাধারণ কল চার্জ লাগতে পারে');
   });
 
   it('keeps a worry about panic or sadness inside the worry exercise', () => {
@@ -245,7 +270,9 @@ describe('offline guide conversations', () => {
     expect(
       path(['I am having a panic attack', 'Give me a Quran ayah', 'a table']),
     ).toEqual(inLang(['panic.see', 'faith', 'panic.touch'], 'en'));
-    expect(path(['Allah amar khub bhoy lagche'])).toEqual(['worry.predict rb']);
+    expect(path(['Allah amar khub bhoy lagche'], 'bn')).toEqual([
+      'worry.predict bn',
+    ]);
   });
 
   it('never repeats the same words when a theme comes back', () => {
@@ -279,29 +306,24 @@ describe('offline guide safety', () => {
   it.each(CONVERSATIONS)(
     'puts crisis guidance first at every step of %s (%s)',
     (_, lang, messages) => {
+      const ui = lang === 'en' ? 'en' : 'bn';
       for (let steps = 0; steps <= messages.length; steps += 1) {
-        const chat = startChat();
+        const chat = startChat(ui);
         messages.slice(0, steps).forEach(chat.say);
-        expect(chat.say(CRISIS[lang])).toBe(CRISIS_REPLY[lang]);
+        expect(chat.say(CRISIS[lang])).toBe(CRISIS_REPLY[ui]);
       }
     },
   );
 
-  it('answers every crisis example with 999 in the language it is written in', () => {
-    const wrong = CRISIS_EXAMPLES.filter((e) => e.crisis).filter((e) => {
-      const reply = generateLocalCbtReply(e.text, {
-        language: e.lang === 'en' ? 'en' : 'bn',
-      });
-      // A few very short romanized messages name no language: Bangla is fine.
-      return !(
-        reply === CRISIS_REPLY[e.lang] ||
-        (e.lang === 'rb' && reply === CRISIS_REPLY.bn)
-      );
-    });
-    // Mixed messages with more English than Bangla get the English reply.
-    expect(wrong.length).toBeLessThanOrEqual(5);
-    for (const e of wrong)
-      expect(generateLocalCbtReply(e.text)).toContain('999');
+  it('answers every crisis example with 999 in the UI language', () => {
+    for (const e of CRISIS_EXAMPLES.filter((x) => x.crisis)) {
+      const ui = e.lang === 'en' ? 'en' : 'bn';
+      const reply = generateLocalCbtReply(e.text, { language: ui });
+      expect(reply, e.text).toContain('999');
+      // Crisis reply in the UI language (medical block may precede it
+      // when the example also describes physical symptoms).
+      expect(reply.endsWith(CRISIS_REPLY[ui]), e.text).toBe(true);
+    }
   });
 
   it.each([
@@ -309,8 +331,8 @@ describe('offline guide safety', () => {
     ['yes, calling my sister', 'care.yes en'],
     ['no', 'care.no en'],
     ['I feel panic', 'care.ask en'],
-    ['keu nai', 'care.no rb'],
-    ['ki korbo', 'care.ask rb'],
+    ['keu nai', 'care.no en'],
+    ['ki korbo', 'care.ask en'],
     ['stop', 'care.ask en'],
   ])(
     'asks about safety before anything else after a crisis message: %s',
@@ -350,7 +372,11 @@ describe('offline guide safety', () => {
         expect(helpline).toBeGreaterThan(reply.indexOf('999'));
         // It is not free, so nothing after its name may say so.
         const after = reply.slice(helpline).split('\n')[0];
-        expect(after).toContain(`09612-119911 (${hours})`);
+        expect(after).toContain(`09612-119911 (${hours}`);
+        // Charge caveat is present and it is never called free.
+        expect(after).toMatch(
+          /normal call charge may apply|সাধারণ কল চার্জ লাগতে পারে|shadharon call charge lagte pare/,
+        );
         expect(after).not.toMatch(/free|ফ্রি|টাকা|taka/i);
       }
       expect(CRISIS_REPLY[lang]).toContain(hospitals);
@@ -460,16 +486,23 @@ describe('offline guide state', () => {
 });
 
 describe('offline guide language', () => {
-  it('follows the person, and uses the app language only when unsure', () => {
+  it('reply language always follows the UI language', () => {
     expect(path(['7'], 'bn')).toEqual(['open bn']);
     expect(path(['7'], 'en')).toEqual(['open en']);
+    // English message in a Bangla UI: Bangla reply (voice matches).
     expect(path(['I feel sad', '7'], 'bn')).toEqual(
-      inLang(['low.heavy', 'low.step'], 'en'),
+      inLang(['low.heavy', 'low.step'], 'bn'),
     );
-    expect(path(['mon kharap', '7', 'কিছু না'])).toEqual([
-      'low.heavy rb',
-      'low.step rb',
+    // Roman Bangla in a Bangla UI: Bangla script, not Roman.
+    expect(path(['mon kharap', '7', 'কিছু না'], 'bn')).toEqual([
+      'low.heavy bn',
+      'low.step bn',
       'low.did bn',
+    ]);
+    // Bangla message in an English UI: English reply.
+    expect(path(['মন খারাপ', '৭'], 'en')).toEqual([
+      'low.heavy en',
+      'low.step en',
     ]);
   });
 

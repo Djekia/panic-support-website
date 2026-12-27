@@ -87,6 +87,9 @@ describe('bundle size check', () => {
     'assets/AIChat-c.js',
     'assets/EmergencyMap-e.js',
     'assets/breathing-f.mp3',
+    // Bangla audio ships as .mp3.b64 — the guard must catch that too.
+    'audio/bn/grounding/00.mp3.b64',
+    'audio/bn/grounding/00.b64',
   ])('fails when %s is stored offline', (file) => {
     const sizes = { ...build.sizes, [file]: 1 };
     const result = checkBundle(

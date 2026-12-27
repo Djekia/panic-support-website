@@ -381,3 +381,110 @@ describe('export v2 / import / wipe', () => {
     });
   });
 });
+
+describe('import keep-newer (P0-3)', () => {
+  beforeAll(() => installFakeIndexedDb());
+  beforeEach(() => {
+    store.clear();
+    localStorage.clear();
+    __resetActiveDataScopeForTests();
+  });
+
+  it('older backup does not overwrite newer records or resurrect deleted fields', async () => {
+    seed('users/user-a/episodes/e1', {
+      symptoms: ['x'],
+      intensity: 5,
+      classification: 'yes',
+      context: 'newer edit',
+      createdAt: 100,
+      updatedAt: 9000,
+    });
+    seed('users/user-a/dailyCheckins/2026-12-20', {
+      date: '2026-12-20',
+      sleepHours: 6,
+      mood: 4,
+      createdAt: 100,
+      updatedAt: 9000,
+    });
+    const result = await importUserDataV2('user-a', {
+      schemaVersion: 2,
+      exportedAt: 1000,
+      firestore: {
+        episodes: [
+          {
+            id: 'e1',
+            symptoms: [],
+            intensity: 9,
+            classification: 'yes',
+            context: 'stale',
+            linkedCheckinDate: '2026-12-20',
+            createdAt: 100,
+            updatedAt: 1000,
+          },
+        ],
+        dailyCheckins: [
+          {
+            id: '2026-12-20',
+            date: '2026-12-20',
+            sleepHours: 8,
+            mood: 9,
+            createdAt: 100,
+            updatedAt: 1000,
+          },
+        ],
+      },
+      local: {},
+    });
+    expect(result.skippedNewer).toBe(2);
+    expect(store.get('users/user-a/episodes/e1')?.context).toBe('newer edit');
+    expect(store.get('users/user-a/dailyCheckins/2026-12-20')?.mood).toBe(4);
+  });
+
+  it('restore-deleted second pass only writes the skipped subset', async () => {
+    seed('users/user-a/episodes/keep', {
+      symptoms: [],
+      intensity: 5,
+      classification: 'yes',
+      context: 'edited after first import',
+      createdAt: 100,
+      updatedAt: 9000,
+    });
+    seed('users/user-a/settings/dataTombstones', {
+      wipedAt: 5000,
+      deletedHashes: [],
+      updatedAt: 5000,
+    });
+    // Mark episodes/gone as deleted by the wipe via a real wipe hash:
+    // import with allowResurrect + onlyResurrect must skip 'keep'
+    // (not deleted) even though the backup copy is older.
+    const result = await importUserDataV2(
+      'user-a',
+      {
+        schemaVersion: 2,
+        exportedAt: 1000,
+        firestore: {
+          episodes: [
+            {
+              id: 'keep',
+              symptoms: [],
+              intensity: 9,
+              classification: 'yes',
+              context: 'stale backup',
+              createdAt: 100,
+              updatedAt: 1000,
+            },
+          ],
+        },
+        local: { toolbox: ['chat'] },
+      },
+      { allowResurrectDeleted: true, onlyResurrectDeleted: true },
+    );
+    expect(result.counts.episodes).toBe(0);
+    // Pre-wipe local section was part of the skipped subset.
+    expect(result.localStores).toEqual(['toolbox']);
+    expect(store.get('users/user-a/episodes/keep')?.context).toBe(
+      'edited after first import',
+    );
+    expect(localStorage.getItem('psw_toolbox_user-a')).toBe('["chat"]');
+  });
+});

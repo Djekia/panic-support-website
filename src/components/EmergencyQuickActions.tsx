@@ -228,7 +228,7 @@ export function EmergencyQuickActions({
               className={`${pillClass} min-w-0 flex-1 bg-rosesoft-300/25 text-mist-50 hover:bg-rosesoft-300/35`}
             >
               <IconPhone className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
+              <span className="min-w-0 truncate">
                 {primary.name}
               </span>
             </a>
@@ -253,7 +253,7 @@ export function EmergencyQuickActions({
             className={`${pillClass} min-w-0 flex-1 bg-rosesoft-300/25 text-mist-50 hover:bg-rosesoft-300/35`}
           >
             <IconPhone className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
+            <span className="min-w-0 truncate">
               {tr('Add trusted contact', 'বিশ্বস্ত মানুষ যোগ করুন')}
             </span>
           </button>
@@ -265,7 +265,7 @@ export function EmergencyQuickActions({
             'Call National Emergency Service 999',
             'জাতীয় জরুরি সেবা ৯৯৯-এ কল করুন',
           )}
-          className={`${pillClass} shrink-0 border border-night-700 text-mist-50 hover:bg-night-850`}
+          className={`${pillClass} min-w-11 shrink-0 px-3 text-[13px] font-bold border border-night-700 text-mist-50 hover:bg-night-850`}
         >
           999
         </a>
@@ -280,7 +280,7 @@ export function EmergencyQuickActions({
             'More options — reach someone (call, WhatsApp, SMS, email)',
             'আরও বিকল্প — কারো সঙ্গে যোগাযোগ করুন (কল, WhatsApp, SMS, ইমেইল)',
           )}
-          className="flex min-h-11 w-9 shrink-0 items-center justify-center rounded-full text-mist-300 transition-colors hover:bg-night-850 hover:text-mist-50"
+          className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-mist-300 transition-colors hover:bg-night-850 hover:text-mist-50"
         >
           <IconChevronRight className="h-4 w-4" />
         </button>

@@ -142,6 +142,12 @@ export default function AdminConsole({ onExit }: { onExit: () => void }) {
   const [editingCreatedAt, setEditingCreatedAt] = useState<number | undefined>(undefined);
   const [section, setSection] = useState<SiteContentSection>('practice');
   const [title, setTitle] = useState('');
+  const [titleBn, setTitleBn] = useState('');
+  const [subtitleBn, setSubtitleBn] = useState('');
+  const [bodyBn, setBodyBn] = useState('');
+  const [faithPath, setFaithPath] = useState<
+    '' | 'islam' | 'hinduism' | 'christianity' | 'secular'
+  >('');
   const [subtitle, setSubtitle] = useState('');
   const [body, setBody] = useState('');
   const [reference, setReference] = useState('');
@@ -325,8 +331,12 @@ export default function AdminConsole({ onExit }: { onExit: () => void }) {
     setEditingId(null);
     setEditingCreatedAt(undefined);
     setTitle('');
+    setTitleBn('');
     setSubtitle('');
+    setSubtitleBn('');
     setBody('');
+    setBodyBn('');
+    setFaithPath('');
     setReference('');
     setSourceUrl('');
     setPublished(true);
@@ -338,8 +348,12 @@ export default function AdminConsole({ onExit }: { onExit: () => void }) {
     setEditingCreatedAt(item.createdAt);
     setSection(item.section);
     setTitle(item.title);
+    setTitleBn(item.titleBn ?? '');
     setSubtitle(item.subtitle);
+    setSubtitleBn(item.subtitleBn ?? '');
     setBody(item.body);
+    setBodyBn(item.bodyBn ?? '');
+    setFaithPath(item.faithPath ?? '');
     setReference(item.reference);
     setSourceUrl(item.sourceUrl);
     setPublished(item.published);
@@ -360,8 +374,12 @@ export default function AdminConsole({ onExit }: { onExit: () => void }) {
         createdAt: editingCreatedAt,
         section,
         title,
+        titleBn,
         subtitle,
+        subtitleBn,
         body,
+        bodyBn,
+        faithPath,
         reference,
         sourceUrl,
         published,
@@ -1240,6 +1258,59 @@ export default function AdminConsole({ onExit }: { onExit: () => void }) {
                   onChange={(e) => setBody(e.target.value)}
                   placeholder="Write the guidance, study summary, or reflection note…"
                   aria-label="Note content"
+                />
+              </Field>
+
+              <p className="text-xs leading-relaxed text-mist-500">
+                Motivational notes are shown to everyone, including secular
+                and no-choice users — keep them non-religious unless you set
+                a faith path below. Please add the Bangla version too; BN
+                users otherwise see English with a “not yet translated”
+                note. Saving Bangla text or a faith path needs the updated
+                firestore.rules published.
+              </p>
+
+              <Field label="Faith path (optional)">
+                <select
+                  value={faithPath}
+                  onChange={(e) =>
+                    setFaithPath(e.target.value as typeof faithPath)
+                  }
+                  aria-label="Faith path"
+                >
+                  <option value="">Everyone / not faith-specific</option>
+                  <option value="islam">Islam only</option>
+                  <option value="hinduism">Hinduism only</option>
+                  <option value="christianity">Christianity only</option>
+                  <option value="secular">Secular / agnostic only</option>
+                </select>
+              </Field>
+
+              <Field label="Title in Bangla (বাংলা শিরোনাম)">
+                <input
+                  value={titleBn}
+                  maxLength={160}
+                  onChange={(e) => setTitleBn(e.target.value)}
+                  aria-label="Note title in Bangla"
+                />
+              </Field>
+
+              <Field label="Subtitle in Bangla (বাংলা উপশিরোনাম)">
+                <input
+                  value={subtitleBn}
+                  maxLength={200}
+                  onChange={(e) => setSubtitleBn(e.target.value)}
+                  aria-label="Note subtitle in Bangla"
+                />
+              </Field>
+
+              <Field label="Note content in Bangla (বাংলা বিষয়বস্তু)">
+                <textarea
+                  rows={5}
+                  maxLength={5000}
+                  value={bodyBn}
+                  onChange={(e) => setBodyBn(e.target.value)}
+                  aria-label="Note content in Bangla"
                 />
               </Field>
 

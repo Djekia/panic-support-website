@@ -77,13 +77,13 @@ describe('support message Bangla display', () => {
 
   it('email subject is shared by mailto and auto-email, EN/BN', () => {
     expect(supportMessageSubject('Panic wave', 'en')).toBe(
-      'Support check-in: Panic wave',
+      'Please check on me now: Panic wave',
     );
     expect(
       supportMessageSubject(
         supportMessageLabel(DEFAULT_SUPPORT_MESSAGES[0], 'bn'),
         'bn',
       ),
-    ).toBe('সহায়তার খোঁজ: প্যানিকের ঢেউ');
+    ).toBe('দয়া করে এখনই আমার খোঁজ নিন: প্যানিকের ঢেউ');
   });
 });

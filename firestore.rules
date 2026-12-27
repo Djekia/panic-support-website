@@ -18,21 +18,23 @@ rules_version = '2';
 //
 // 3. Curated site content: siteContent/{contentId}
 //    Fields: section (string enum), title (string), subtitle (string),
-//            body (string), reference (string), sourceUrl (http/https url or ''),
+//            body (string), optional titleBn/subtitleBn/bodyBn (strings),
+//            optional faithPath (islam|hinduism|christianity|secular),
+//            reference (string), sourceUrl (http/https url or ''),
 //            published (bool), createdAt (number > 0), updatedAt (number > 0),
 //            updatedBy (string matching request.auth.uid).
-//    Readable by verified users; writable/deletable by `isAdmin()` or
-//    `isModerator()`.
+//    Published notes readable by verified users; drafts readable only
+//    by `isAdmin()`/`isModerator()` (who also write/delete).
 //
 // 4. Moderators: moderators/{email}   (email = trimmed, lowercased address)
 //    Fields: email (string, == document id, never the owner admin email),
 //            uid (string, may be ''), displayName (string, may be ''),
 //            appointedBy (string matching request.auth.uid),
-//            appointedAt (number > 0), expiresAt (timestamp, optional for
-//            legacy grants), scopes (list, optional; only 'content').
+//            appointedAt (number > 0), expiresAt (timestamp, required),
+//            scopes (list, required; only 'content').
 //    A grant confers powers only while unexpired and in scope
-//    (`isModerator()`); legacy grants without expiresAt/scopes remain
-//    in force as content-only until removed or re-appointed.
+//    (`isModerator()`). Grants without expiresAt/scopes (legacy shape)
+//    confer nothing: remove and re-appoint them to set an expiry.
 //    Created/updated/deleted only by `isAdmin()`; readable by `isAdmin()`
 //    or by the moderator themselves (verified token email == document
 //    id), which is how the client checks its own moderator status.
@@ -46,7 +48,8 @@ rules_version = '2';
 //   adminUsers    read              yes    yes       no              no
 //   adminUsers    create/update     yes     no        no             no
 //   adminUsers    delete            yes    yes        no             no
-//   siteContent   read              yes    yes       yes            yes
+//   siteContent   read published    yes    yes       yes            yes
+//   siteContent   read draft        no     yes       yes            no
 //   siteContent   create/update/    no     yes       yes             no
 //                 delete
 //   moderators    read own doc      yes    yes       yes             yes**
@@ -102,9 +105,10 @@ service cloud.firestore {
     // address from inheriting the role. Note email.lower() inside the
     // exists() path: document ids are stored normalized (lowercase).
     // Moderator powers require an unexpired, content-scoped grant.
-    // Legacy grants (no expiresAt/scopes fields) stay in force as
-    // content-only so publishing these rules never silently locks out
-    // an existing moderator; new appointments always set both.
+    // Legacy grants (no expiresAt/scopes) confer nothing — expiry is
+    // mandatory, so a recycled mailbox cannot inherit the role forever.
+    // Re-appoint any legacy moderator (remove, then appoint) before
+    // publishing these rules.
     function isModerator() {
       return isAuthenticated()
         && 'email_verified' in request.auth.token
@@ -116,10 +120,10 @@ service cloud.firestore {
           get(/databases/$(database)/documents/moderators/$(request.auth.token.email.lower())).data);
     }
     function moderatorGrantActive(data) {
-      return (!('expiresAt' in data)
-          || (data.expiresAt is timestamp && request.time < data.expiresAt))
-        && (!('scopes' in data)
-          || (data.scopes is list && 'content' in data.scopes));
+      return 'expiresAt' in data
+        && data.expiresAt is timestamp && request.time < data.expiresAt
+        && 'scopes' in data
+        && data.scopes is list && 'content' in data.scopes;
     }
     // True when the caller's verified token email is exactly this
     // (already lowercased) moderator document id.
@@ -284,6 +288,15 @@ service cloud.firestore {
         && data.uid is string && data.uid == userId
         && data.displayName is string && data.displayName.size() <= 120
         && data.email is string && data.email.size() <= 200
+        // Bind the directory email to the caller's token: a user may
+        // record their own address (or none), never someone else's —
+        // otherwise the directory could be used to impersonate e.g.
+        // the admin. Accounts whose token carries no email must
+        // record an empty email.
+        && (data.email == ''
+          || ('email' in request.auth.token
+            && request.auth.token.email is string
+            && data.email.lower() == request.auth.token.email.lower()))
         && data.provider is string && data.provider.size() <= 40
         && data.createdAt is number && data.createdAt > 0
         // Legacy placeholders, when present, must be inert: lastActiveAt
@@ -296,9 +309,14 @@ service cloud.firestore {
     }
     function isValidSiteContent(data) {
       return data.keys().hasOnly([
-          'section', 'title', 'subtitle', 'body', 'reference',
+          'section', 'title', 'subtitle', 'body', 'titleBn', 'subtitleBn',
+          'bodyBn', 'faithPath', 'reference',
           'sourceUrl', 'published', 'createdAt', 'updatedAt', 'updatedBy'
         ])
+        && (!('titleBn' in data) || (data.titleBn is string && data.titleBn.size() <= 160))
+        && (!('subtitleBn' in data) || (data.subtitleBn is string && data.subtitleBn.size() <= 200))
+        && (!('bodyBn' in data) || (data.bodyBn is string && data.bodyBn.size() <= 5000))
+        && (!('faithPath' in data) || data.faithPath in ['islam', 'hinduism', 'christianity', 'secular'])
         && data.keys().hasAll([
           'section', 'title', 'subtitle', 'body', 'reference',
           'sourceUrl', 'published', 'createdAt', 'updatedAt', 'updatedBy'
@@ -321,7 +339,8 @@ service cloud.firestore {
           'expiresAt', 'scopes'
         ])
         && data.keys().hasAll([
-          'email', 'uid', 'displayName', 'appointedBy', 'appointedAt'
+          'email', 'uid', 'displayName', 'appointedBy', 'appointedAt',
+          'expiresAt', 'scopes'
         ])
         && data.email is string && data.email.size() <= 254
         && data.email == email
@@ -332,11 +351,10 @@ service cloud.firestore {
         && data.appointedBy is string
         && data.appointedBy == request.auth.uid
         && data.appointedAt is number && data.appointedAt > 0
-        && (!('expiresAt' in data) || data.expiresAt is timestamp)
-        && (!('scopes' in data)
-          || (data.scopes is list && data.scopes.size() >= 1
-            && data.scopes.size() <= 4
-            && data.scopes.hasOnly(['content'])));
+        && data.expiresAt is timestamp
+        && data.scopes is list && data.scopes.size() >= 1
+        && data.scopes.size() <= 4
+        && data.scopes.hasOnly(['content']);
     }
 
     match /users/{userId}/{collection}/{document} {
@@ -367,7 +385,11 @@ service cloud.firestore {
     }
 
     match /siteContent/{contentId} {
-      allow read: if isVerifiedUser();
+      // Drafts are hidden until published: only admin/moderator (the
+      // authors) may read unpublished notes. Regular verified users
+      // must query published == true (rules are not filters).
+      allow read: if isAdmin() || isModerator()
+        || (isVerifiedUser() && resource.data.published == true);
       allow create: if (isAdmin() || isModerator())
         && isValidSiteContent(request.resource.data);
       allow update: if (isAdmin() || isModerator())

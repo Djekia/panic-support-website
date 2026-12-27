@@ -14,7 +14,7 @@ export function AdminNoteCards({
   items: SiteContentItem[];
   badgeLabel?: string;
 }) {
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
   const badge = badgeLabel ?? tr('Updated note', 'হালনাগাদ নোট');
   if (items.length === 0) return null;
 
@@ -34,14 +34,23 @@ export function AdminNoteCards({
                 </span>
               )}
             </div>
-            <h3 className="font-semibold text-mist-50">{item.title}</h3>
-            {item.subtitle && (
+            <h3 className="font-semibold text-mist-50">
+              {language === 'bn' && item.titleBn ? item.titleBn : item.title}
+            </h3>
+            {(item.subtitle || item.subtitleBn) && (
               <p className="mt-0.5 text-xs italic text-mist-500">
-                {item.subtitle}
+                {language === 'bn' && item.subtitleBn
+                  ? item.subtitleBn
+                  : item.subtitle}
+              </p>
+            )}
+            {language === 'bn' && !item.bodyBn && (
+              <p className="mt-2 text-xs text-mist-500">
+                বাংলা অনুবাদ এখনো যোগ করা হয়নি; নিচে ইংরেজি দেওয়া আছে।
               </p>
             )}
             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-mist-300">
-              {item.body}
+              {language === 'bn' && item.bodyBn ? item.bodyBn : item.body}
             </p>
             {(item.reference || safeUrl) && (
               <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-mist-500">

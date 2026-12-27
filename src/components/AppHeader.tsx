@@ -120,7 +120,7 @@ export default function AppHeader({
             type="button"
             aria-pressed={language === option.value}
             onClick={() => setLanguage(option.value)}
-            className={`inline-flex min-h-10 items-center rounded-full px-3 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors ${
               language === option.value
                 ? 'bg-glow-500/20 text-glow-300'
                 : 'text-mist-500 hover:text-mist-50'
@@ -144,7 +144,7 @@ export default function AppHeader({
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-night-700/60 bg-night-950/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className={`mx-auto flex max-w-7xl items-center gap-2 px-3 sm:px-6 lg:h-[3.75rem] lg:px-8 ${compact ? 'h-12' : 'h-[3.75rem]'}`}>
+      <div className={`mx-auto flex max-w-7xl items-center gap-2 px-3 sm:px-6 lg:h-[3.75rem] lg:px-8 ${compact ? 'h-11' : 'h-[3.75rem]'}`}>
         {variant === 'public' ? (
           <span className="flex min-w-0 items-center gap-2">
             <LogoMark size="sm" />
@@ -159,7 +159,7 @@ export default function AppHeader({
             </span>
             {/* A <p>, not an <h1>: each screen keeps its own heading,
                 and screen changes are already announced in App. */}
-            <p className="font-display min-w-0 flex-1 truncate text-base font-semibold text-mist-50 lg:text-lg">
+            <p className="font-display min-w-0 flex-1 truncate text-[15px] font-semibold text-mist-50 sm:text-base lg:text-lg">
               {title ?? t('nav.home')}
             </p>
           </>
@@ -195,7 +195,7 @@ export default function AppHeader({
               // Hidden on narrow screens: the title and crisis buttons
               // matter more there, and guest screens offer Sign in
               // in-content as well.
-              className="hidden min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-glow-300 transition-colors hover:text-glow-400 sm:inline-flex"
+              className="hidden min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-glow-300 transition-colors hover:underline sm:inline-flex"
             >
               {t('auth.signIn')}
             </button>

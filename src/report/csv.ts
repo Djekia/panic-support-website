@@ -25,12 +25,6 @@ export function checkinsToCsv(checkins: DailyCheckin[]): string {
   return [head.join(','), ...rows].join('\n');
 }
 
-export function downloadCsv(checkins: DailyCheckin[], filename = 'panic-support-checkins.csv') {
-  const url = URL.createObjectURL(new Blob(['\ufeff' + checkinsToCsv(checkins)], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
-  URL.revokeObjectURL(url);
-}
-
 /**
  * Full CSV: check-ins plus notes/episodes/sleep/mood/drama/practice/
  * exposure/chat-count sections. When a window is given, every section

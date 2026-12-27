@@ -25,12 +25,17 @@ import {
   voiceForChunk,
 } from '../lib/learningAudio';
 import { useLanguage } from '../i18n/LanguageContext';
-import { bnLearningAudioSrc, resolveBnAudioSrc } from '../data/bnAudio';
+import {
+  bnLearningAudioSrc,
+  primeAudioElement,
+  resolveBnAudioSrc,
+} from '../data/bnAudio';
 import { Card } from './ui';
 import { IconHeadphones } from './icons';
 
 export interface LearningAudioHandle {
   startAt: (sectionId: string, paragraphIndex: number) => void;
+  stop: () => void;
 }
 
 type Status = 'idle' | 'playing' | 'paused';
@@ -118,12 +123,19 @@ const LearningAudio = forwardRef<
             queue[next].sectionId === chunk.sectionId &&
             queue[next].paragraphIndex === chunk.paragraphIndex
           ) next += 1;
+          // Unlock inside the tap gesture, before the async decode.
+          // Primer ended/error events are ignored until the real
+          // clip's src is assigned below.
+          let awaitingRealSrc = true;
+          primeAudioElement(audio);
           audio.playbackRate = stateRef.current.rate;
           audio.onended = () => {
+            if (awaitingRealSrc) return;
             if (generation === generationRef.current) speakChunk(next);
           };
           audio.onerror = () => {
             if (generation !== generationRef.current) return;
+            if (awaitingRealSrc) return;
             // Fall through to device-voice reading for this paragraph.
             modeRef.current = 'tts';
             speakTtsChunk(i);
@@ -131,6 +143,7 @@ const LearningAudio = forwardRef<
           resolveBnAudioSrc(bnLearningAudioSrc(doc.id, chunk.sectionId, chunk.paragraphIndex))
             .then((url) => {
               if (generation !== generationRef.current) return;
+              awaitingRealSrc = false;
               audio.src = url;
               audio.playbackRate = stateRef.current.rate;
               return audio.play();
@@ -204,6 +217,7 @@ const LearningAudio = forwardRef<
       const i = findChunkIndex(queue, sectionId, paragraphIndex);
       if (i >= 0) speakFrom(i);
     },
+    stop,
   }));
 
   const pause = () => {
@@ -312,7 +326,7 @@ const LearningAudio = forwardRef<
                   type="button"
                   aria-pressed={rate === r}
                   onClick={() => changeRate(r)}
-                  className={`min-h-9 rounded-full px-2.5 ${rate === r ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
+                  className={`min-h-11 min-w-11 rounded-full px-2.5 ${rate === r ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
                 >
                   {r}×
                 </button>

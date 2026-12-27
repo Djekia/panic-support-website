@@ -11,10 +11,13 @@
  */
 import type { DailyCheckIn } from './checkin';
 import {
+  canonicalMoodByDate,
   dedupeEpisodes,
   episodeLocalDate,
   isPanicEpisode,
+  sleepLogId,
   type EpisodeWithId,
+  type MoodLogWithId,
 } from './canonicalData';
 import { localDateKey, streakOf } from './streak';
 import type {
@@ -74,15 +77,26 @@ export interface DashboardSummaryInput {
   episodes: readonly EpisodeWithId[];
 }
 
-/** Latest entry per local date; ties go to the later array element. */
-export function latestSleepByDate<T extends SleepLog>(
-  sleepLogs: readonly T[],
-): Map<string, T> {
+/**
+ * Canonical sleep entry per local date: latest updatedAt (falling
+ * back to createdAt) wins, deterministic sleep_{date} wins ties —
+ * the same rule as canonicalSleepByDate/report/check-in (P1-5).
+ */
+export function latestSleepByDate<
+  T extends SleepLog & { id?: string; updatedAt?: number; localDate?: string },
+>(sleepLogs: readonly T[]): Map<string, T> {
+  const stamp = (log: T) => log.updatedAt ?? log.createdAt ?? 0;
   const byDate = new Map<string, T>();
   for (const log of sleepLogs) {
-    const current = byDate.get(log.date);
-    if (!current || (log.createdAt ?? 0) >= (current.createdAt ?? 0)) {
-      byDate.set(log.date, log);
+    const date = log.date || log.localDate;
+    if (!date) continue;
+    const current = byDate.get(date);
+    if (
+      !current ||
+      stamp(log) > stamp(current) ||
+      (stamp(log) === stamp(current) && log.id === sleepLogId(date))
+    ) {
+      byDate.set(date, log);
     }
   }
   return byDate;
@@ -120,24 +134,47 @@ export function summarizeDashboard(
 ): DashboardSummary {
   const now = input.now ?? new Date();
   const todayKey = localDateKey(now);
-  const sleepByDate = latestSleepByDate(input.sleepLogs);
   const checkinByDate = latestCheckinByDate(input.checkins);
   const todayCheckin = checkinByDate.get(todayKey) ?? null;
+  // Sleep: canonical sleep logs merged with check-in sleep (guest
+  // sleep lives only in the check-in), newer source wins per date.
+  // The untouched blank-draft default (7h, no quality) is not
+  // recorded sleep and never fabricates a night.
+  const sleepByDate = new Map<string, SleepLog & { updatedAt?: number }>(
+    latestSleepByDate(input.sleepLogs),
+  );
+  checkinByDate.forEach((checkin, date) => {
+    const recorded = Boolean(checkin.sleepQuality) || checkin.sleepHours !== 7;
+    if (!recorded || typeof checkin.sleepHours !== 'number') return;
+    const current = sleepByDate.get(date);
+    const currentStamp = current
+      ? (current.updatedAt ?? current.createdAt ?? 0)
+      : -1;
+    if ((checkin.updatedAt ?? 0) >= currentStamp) {
+      sleepByDate.set(date, {
+        date,
+        hours: checkin.sleepHours,
+        quality: checkin.sleepQuality ?? current?.quality ?? 'okay',
+        createdAt: checkin.createdAt,
+        updatedAt: checkin.updatedAt,
+      });
+    }
+  });
 
   // Today's mood: whichever source was written last — the one-tap face
   // (moodLogs) or the 0–10 score inside today's daily check-in.
-  const latestMoodLog = input.moods
-    .filter((m) => localDateKey(new Date(m.createdAt)) === todayKey)
-    .reduce<MoodLog | null>(
-      (best, m) => (!best || m.createdAt >= best.createdAt ? m : best),
-      null,
-    );
+  // Canonical one-mood-per-date pick (latest updatedAt), not the
+  // latest append by createdAt (P1-2/P1-5).
+  const moodByDate = canonicalMoodByDate(
+    input.moods as readonly MoodLogWithId[],
+  );
+  const latestMoodLog = moodByDate.get(todayKey) ?? null;
   let todayMood: TodayMood = null;
   if (latestMoodLog) {
     todayMood = {
       kind: 'label',
       mood: latestMoodLog.mood,
-      at: latestMoodLog.createdAt,
+      at: latestMoodLog.updatedAt ?? latestMoodLog.createdAt,
     };
   }
   if (
@@ -145,6 +182,10 @@ export function summarizeDashboard(
     typeof todayCheckin.mood === 'number' &&
     (!todayMood || (todayCheckin.updatedAt ?? 0) > todayMood.at)
   ) {
+    // A newer check-in mood wins. A null check-in mood does not
+    // clear a dashboard mood here: clearing in the check-in deletes
+    // the canonical mood doc at save time, and a check-in that
+    // never recorded mood must not erase a dashboard tap.
     todayMood = {
       kind: 'score',
       score: todayCheckin.mood,
@@ -177,13 +218,14 @@ export function summarizeDashboard(
     const key = episodeLocalDate(e);
     if (key) activeDays.add(key);
   });
-  input.moods.forEach((m) => addTs(m.createdAt));
+  moodByDate.forEach((_m, date) => activeDays.add(date));
   sleepByDate.forEach((_log, date) => activeDays.add(date));
   checkinByDate.forEach((_checkin, date) => activeDays.add(date));
 
-  const moodDays = new Set(
-    input.moods.map((m) => localDateKey(new Date(m.createdAt))),
-  );
+  const moodDays = new Set<string>();
+  moodByDate.forEach((_m, date) => {
+    if (date) moodDays.add(date);
+  });
   checkinByDate.forEach((checkin, date) => {
     if (typeof checkin.mood === 'number') moodDays.add(date);
   });

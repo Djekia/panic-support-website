@@ -42,13 +42,22 @@ describe('Local CBT coach fallback', () => {
     expect(generateLocalCbtReply('I want to hurt myself')).toContain('Call 999 first');
   });
 
-  it('answers Bangla and Roman Bangla crisis messages with 999 first, in that language', () => {
-    const bn = generateLocalCbtReply('আমি আর বাঁচতে চাই না');
-    expect(bn).toContain('প্রথমে 999');
-    expect(bn.indexOf('999')).toBeLessThan(bn.indexOf('বিশ্বস্ত'));
-    const roman = generateLocalCbtReply('ami morte chai');
-    expect(roman).toContain('Prothome 999');
-    expect(generateLocalCbtReply('nijeke shesh kore dite chai')).toContain('999');
+  it('answers crisis messages 999 first, in the UI language', () => {
+    const bn = generateLocalCbtReply('আমি আর বাঁচতে চাই না', {
+      language: 'bn',
+    });
+    expect(bn).toContain('999');
+    expect(bn.indexOf('999')).toBeLessThan(bn.indexOf('09612-119911'));
+    expect(bn).toContain('বিকেল ৩টা');
+    // Roman Bangla input in a Bangla UI replies in Bangla script.
+    const roman = generateLocalCbtReply('ami morte chai', {
+      language: 'bn',
+    });
+    expect(roman).toContain('999');
+    expect(roman).toContain('বিকেল ৩টা');
+    expect(
+      generateLocalCbtReply('nijeke shesh kore dite chai'),
+    ).toContain('Call 999 first');
   });
 
   it('does not treat past or negated feelings as a present crisis', () => {

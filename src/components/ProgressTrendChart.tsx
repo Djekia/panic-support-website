@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { Episode, MoodLog } from '../types';
+import type { DailyCheckIn } from '../lib/checkin';
+import {
+  canonicalMoodByDate,
+  episodeLocalDate,
+  moodScoreOf,
+  panicEpisodes,
+  type EpisodeWithId,
+  type MoodLogWithId,
+} from '../lib/canonicalData';
 import { Card } from './ui';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -14,14 +23,6 @@ const MIN_PERIOD_RECORDS = 3;
 
 type TrendView = 'both' | 'moods' | 'episodes';
 
-const MOOD_SCORE: Record<MoodLog['mood'], number> = {
-  low: 1,
-  tense: 2,
-  anxious: 3,
-  okay: 4,
-  calm: 5,
-};
-
 /** Local calendar day as YYYY-MM-DD (not UTC, so mornings count correctly). */
 function localDateKey(date = new Date()): string {
   const y = date.getFullYear();
@@ -33,10 +34,13 @@ function localDateKey(date = new Date()): string {
 export default function ProgressTrendChart({
   moods,
   episodes,
+  checkins = [],
   loading,
 }: {
-  moods: MoodLog[];
-  episodes: Episode[];
+  moods: (MoodLog & { id?: string })[];
+  episodes: (Episode & { id?: string })[];
+  /** Check-in mood counts toward the canonical mood per date. */
+  checkins?: DailyCheckIn[];
   loading: boolean;
 }) {
   const { tr } = useLanguage();
@@ -74,22 +78,45 @@ export default function ProgressTrendChart({
     }
 
     const byKey = new Map(result.map((bucket) => [bucket.key, bucket]));
-    moods.forEach((mood) => {
-      const bucket = byKey.get(localDateKey(new Date(mood.createdAt)));
+    // Canonical counts (P1-5): one mood per local date (check-in
+    // mood included, newer source wins), panic episodes only
+    // (classification 'yes', de-duplicated) bucketed by the local
+    // date they belong to — never raw appends by createdAt.
+    const moodByDate = canonicalMoodByDate(
+      moods.map((m, i) => ({ ...m, id: m.id ?? `trend-mood-${i}` })) as MoodLogWithId[],
+    );
+    const moodStamp = new Map<string, number>();
+    moodByDate.forEach((mood, date) => {
+      moodStamp.set(date, mood.updatedAt ?? mood.createdAt);
+      const bucket = byKey.get(date);
       if (bucket) {
         bucket.moods += 1;
-        bucket.moodScoreTotal += MOOD_SCORE[mood.mood];
+        bucket.moodScoreTotal += moodScoreOf(mood) / 2;
       }
     });
-    episodes.forEach((episode) => {
-      const bucket = byKey.get(localDateKey(new Date(episode.createdAt)));
+    for (const checkin of checkins) {
+      if (typeof checkin.mood !== 'number') continue;
+      const bucket = byKey.get(checkin.date);
+      if (!bucket) continue;
+      if ((checkin.updatedAt ?? 0) > (moodStamp.get(checkin.date) ?? -1)) {
+        if (bucket.moods === 0) bucket.moods = 1;
+        bucket.moodScoreTotal = checkin.mood / 2;
+      }
+    }
+    panicEpisodes(
+      episodes.map((e, i) => ({
+        ...e,
+        id: e.id ?? `trend-episode-${i}`,
+      })) as EpisodeWithId[],
+    ).forEach((episode) => {
+      const bucket = byKey.get(episodeLocalDate(episode));
       if (bucket) {
         bucket.episodes += 1;
         bucket.episodeIntensityTotal += episode.intensity;
       }
     });
     return result;
-  }, [moods, episodes]);
+  }, [moods, episodes, checkins]);
 
   if (loading) {
     return (

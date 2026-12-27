@@ -276,7 +276,7 @@ export default function TabBar({
         >
           {navExpanded && (
             <span className="flex min-w-0 items-center gap-2.5">
-              <img src="/logo.png" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" width={36} height={36} />
+              <img src="/logo-160.png" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" width={36} height={36} />
               <span className="truncate font-display text-base font-semibold text-mist-50">Panic Support</span>
             </span>
           )}
@@ -328,7 +328,7 @@ export default function TabBar({
         className={`fixed left-3 right-3 z-40 lg:hidden ${compact ? 'bottom-2 [@media(max-height:600px)]:hidden' : 'bottom-3'}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className={`mx-auto max-w-5xl card-surface rounded-[1.7rem] px-1.5 ${compact ? 'py-0.5' : 'py-1.5'}`}>
+        <div className={`mx-auto max-w-5xl card-surface rounded-[1.7rem] px-1.5 ${compact ? 'py-0' : 'py-1.5'}`}>
           <div className="grid grid-cols-6">
             {TABS.map((item) => {
               const active = item.id === 'more'
@@ -347,7 +347,7 @@ export default function TabBar({
                   aria-current={active && (item.id !== 'more' || moreView !== null) ? 'page' : undefined}
                   aria-expanded={item.id === 'more' ? moreOpen : undefined}
                   aria-controls={item.id === 'more' ? morePanelId : undefined}
-                  className={`relative flex min-h-11 min-w-0 flex-col items-center px-0.5 text-[11px] font-medium leading-tight ${compact ? 'gap-0.5 py-1' : 'gap-1 py-2'} ${
+                  className={`relative flex min-h-11 min-w-0 flex-col items-center px-0.5 text-[11px] font-medium leading-tight ${compact ? 'gap-0 py-0.5' : 'gap-1 py-2'} ${
                     active ? 'text-mist-50' : 'text-mist-300 hover:text-mist-50'
                   }`}
                 >

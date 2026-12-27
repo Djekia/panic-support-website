@@ -166,30 +166,38 @@ describe('EmergencyMap hospital ranking', () => {
     // Square (10 min drive, tertiary + emergency credit) beats the
     // straight-line-nearest Plain Near Hospital (20 min drive).
     await screen.findAllByRole('heading', { level: 3 });
-    await waitFor(() =>
-      expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent(
-        'Square Hospital',
-      ),
+    await waitFor(
+      () =>
+        expect(
+          screen.getAllByRole('heading', { level: 3 })[0],
+        ).toHaveTextContent('Square Hospital'),
+      { timeout: 5000 },
     );
     // Travel-time text lands after the ranking heading (async OSRM
     // table), so wait for it instead of asserting synchronously —
     // the synchronous assert flaked in CI.
+    await waitFor(
+      () =>
+        expect(
+          screen.getAllByText(/≈ 15 min by car · 5\.0 km/)[0],
+        ).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
     await waitFor(() =>
       expect(
-        screen.getAllByText(/≈ 15 min by car · 5\.0 km/)[0],
+        screen.getByText(/Sorted by estimated driving time/),
       ).toBeInTheDocument(),
     );
-    expect(
-      screen.getByText(/Sorted by estimated driving time/),
-    ).toBeInTheDocument();
     expect(screen.getAllByText(/Tertiary hospital/).length).toBeGreaterThan(0);
 
     // Missing OSM phone filled from the verified directory, tap-to-call.
-    const call = screen.getByRole('link', { name: 'Call 10616' });
+    const call = await screen.findByRole('link', { name: 'Call 10616' });
     expect(call).toHaveAttribute('href', 'tel:10616');
-    expect(
-      screen.getByText(/Number from official listing · last verified 2026-12-26/),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Number from official listing · last verified 2026-12-26/),
+      ).toBeInTheDocument(),
+    );
 
     // Google Maps driving directions from the user's location.
     const directions = screen.getAllByRole('link', { name: 'Directions' })[0];
@@ -273,19 +281,27 @@ describe('EmergencyMap hospital ranking', () => {
       expect(screen.getAllByText(/by bike/).length).toBeGreaterThan(0),
     );
     fireEvent.click(screen.getByRole('button', { name: /Bus/ }));
-    await waitFor(() =>
-      expect(screen.getAllByText(/bus times in Google Maps/).length).toBeGreaterThan(0),
+    await waitFor(
+      () =>
+        expect(
+          screen.getAllByText(/bus times in Google Maps/).length,
+        ).toBeGreaterThan(0),
+      { timeout: 5000 },
     );
-    const directions = screen.getAllByRole('link', { name: 'Directions' });
-    expect(
-      directions.some((a) => {
-        const href = a.getAttribute('href');
-        return (
-          href !== null &&
-          new URL(href).searchParams.get('travelmode') === 'transit'
-        );
-      }),
-    ).toBe(true);
+    // Transit directions links render with the mode switch; wait for
+    // them instead of asserting synchronously (same race as ranking).
+    await waitFor(() => {
+      const directions = screen.getAllByRole('link', { name: 'Directions' });
+      expect(
+        directions.some((a) => {
+          const href = a.getAttribute('href');
+          return (
+            href !== null &&
+            new URL(href).searchParams.get('travelmode') === 'transit'
+          );
+        }),
+      ).toBe(true);
+    });
   });
 
   it('falls back to clearly labelled straight-line order when OSRM fails', async () => {
@@ -296,20 +312,27 @@ describe('EmergencyMap hospital ranking', () => {
     );
 
     await screen.findAllByRole('heading', { level: 3 });
-    await waitFor(() =>
-      expect(
-        screen.getByText(/Driving routes are unavailable/),
-      ).toBeInTheDocument(),
+    await waitFor(
+      () =>
+        expect(
+          screen.getByText(/Driving routes are unavailable/),
+        ).toBeInTheDocument(),
+      { timeout: 5000 },
     );
     // Straight-line order with the same capped credit: Square (2.3 km,
     // tertiary + emergency) still leads Plain Near (0.5 km, no credit
-    // signals) — and every distance is labelled straight-line.
-    expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent(
-      'Square Hospital',
+    // signals) — and every distance is labelled straight-line. Heading
+    // order/labels land with the async fallback, so wait for them.
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent(
+        'Square Hospital',
+      ),
     );
-    expect(
-      screen.getAllByText(/straight-line; driving route unavailable/).length,
-    ).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/straight-line; driving route unavailable/).length,
+      ).toBeGreaterThan(0),
+    );
     const route = await screen.findByTestId('hospital-route');
     expect(route).toHaveAttribute('data-route-source', 'straight-line');
   });
@@ -322,18 +345,27 @@ describe('EmergencyMap hospital ranking', () => {
       screen.getByRole('button', { name: 'আমার কাছের হাসপাতাল খুঁজুন' }),
     );
 
+    await waitFor(
+      () =>
+        expect(
+          screen.getByText(/আনুমানিক গাড়ির সময় অনুযায়ী সাজানো/),
+        ).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
+    // Call link + travel-time text arrive with the async route fetch
+    // (the race that flaked in the English ranking test) — wait for
+    // them instead of asserting synchronously.
+    const call = await screen.findByRole('link', { name: 'কল করুন 10616' });
+    expect(call).toHaveAttribute('href', 'tel:10616');
     await waitFor(() =>
       expect(
-        screen.getByText(/আনুমানিক গাড়ির সময় অনুযায়ী সাজানো/),
-      ).toBeInTheDocument(),
+        screen.getAllByRole('button', { name: 'রুট দেখুন' }).length,
+      ).toBeGreaterThan(0),
     );
-    expect(screen.getByRole('link', { name: 'কল করুন 10616' })).toHaveAttribute(
-      'href',
-      'tel:10616',
+    await waitFor(
+      () =>
+        expect(screen.getAllByText(/মিনিট গাড়িতে/).length).toBeGreaterThan(0),
+      { timeout: 5000 },
     );
-    expect(
-      screen.getAllByRole('button', { name: 'রুট দেখুন' }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getAllByText(/মিনিট গাড়িতে/).length).toBeGreaterThan(0);
   });
 });

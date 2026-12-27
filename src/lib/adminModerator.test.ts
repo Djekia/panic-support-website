@@ -257,7 +257,10 @@ describe('checkOwnModeratorStatus', () => {
   it('reads own normalized doc and reports existence', async () => {
     firestoreMocks.getDoc.mockResolvedValue({
       exists: () => true,
-      data: () => ({}),
+      data: () => ({
+        expiresAt: { toMillis: () => Date.now() + 86_400_000 },
+        scopes: ['content'],
+      }),
     });
     await expect(
       checkOwnModeratorStatus({
@@ -324,7 +327,10 @@ describe('resolveAdminRole', () => {
   it('verified moderator / non-moderator / signed-out', async () => {
     firestoreMocks.getDoc.mockResolvedValue({
       exists: () => true,
-      data: () => ({}),
+      data: () => ({
+        expiresAt: { toMillis: () => Date.now() + 86_400_000 },
+        scopes: ['content'],
+      }),
     });
     await expect(
       resolveAdminRole({

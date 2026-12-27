@@ -5,7 +5,12 @@
  * no causation claims — just both series side by side.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { addItem, updateItem } from '../lib/db';
+import { addItem, replaceUserDoc, updateItem } from '../lib/db';
+import {
+  canonicalMoodByDate,
+  sleepLogId,
+  type MoodLogWithId,
+} from '../lib/canonicalData';
 import { latestSleepByDate } from '../lib/dashboardSummary';
 import { localDateKey } from '../lib/streak';
 import type { MoodLog, SleepLog } from '../types';
@@ -28,7 +33,13 @@ export default function SleepLogCard({
   uid: string | null;
   moods: MoodLog[];
   /** Lifted to the Dashboard so the today strip and this card agree. */
-  sleepLogs: (SleepLog & { id: string })[];
+  sleepLogs: (SleepLog & {
+    id: string;
+    source?: string;
+    linkedCheckinDate?: string;
+    localDate?: string;
+    updatedAt?: number;
+  })[];
   loading: boolean;
 }) {
   const { t, language, tr } = useLanguage();
@@ -65,14 +76,34 @@ export default function SleepLogCard({
     setSaved(false);
     try {
       if (todayEntry) {
-        await updateItem(uid, 'sleepLogs', todayEntry.id, {
-          hours: parsed,
-          quality,
-          // Canonical picking is by updatedAt: without the bump a
-          // stale check-in copy overwrites this edit on next save.
-          updatedAt: Date.now(),
-          localDate: todayKey,
-        });
+        if (
+          todayEntry.id === sleepLogId(todayKey) ||
+          todayEntry.source === 'checkin'
+        ) {
+          // Editing the check-in-derived doc in the sleep card makes
+          // it a manual record: drop the check-in linkage so
+          // deleting the check-in later cannot delete this sleep
+          // record (P1-2). Replace drops the stale fields.
+          const { id: _id, linkedCheckinDate: _linked, ...rest } = todayEntry;
+          await replaceUserDoc(uid, 'sleepLogs', todayEntry.id, {
+            ...rest,
+            date: todayKey,
+            hours: parsed,
+            quality,
+            source: 'sleep-log',
+            updatedAt: Date.now(),
+            localDate: todayKey,
+          });
+        } else {
+          await updateItem(uid, 'sleepLogs', todayEntry.id, {
+            hours: parsed,
+            quality,
+            // Canonical picking is by updatedAt: without the bump a
+            // stale check-in copy overwrites this edit on next save.
+            updatedAt: Date.now(),
+            localDate: todayKey,
+          });
+        }
       } else {
         await addItem(uid, 'sleepLogs', {
           date: todayKey,
@@ -92,12 +123,7 @@ export default function SleepLogCard({
 
   const rows = useMemo(() => {
     const sleepByDate = latestSleepByDate(sleepLogs);
-    const moodByDate = new Map<string, MoodLog>();
-    moods.forEach((m) => {
-      const key = localDateKey(new Date(m.createdAt));
-      const current = moodByDate.get(key);
-      if (!current || m.createdAt >= current.createdAt) moodByDate.set(key, m);
-    });
+    const moodByDate = canonicalMoodByDate(moods as MoodLogWithId[]);
     const result: {
       key: string;
       date: Date;

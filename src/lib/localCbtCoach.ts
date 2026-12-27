@@ -11,7 +11,11 @@
  * the chat therefore resets it, and nothing about the person is stored.
  */
 
-import { isCrisisMessage } from './crisisDetection';
+import {
+  MEDICAL_SAFETY_BLOCK,
+  isCrisisMessage,
+  safetyNeedFor,
+} from './crisisDetection';
 import type { FaithChoice } from './faithChoice';
 import {
   ACKS,
@@ -50,7 +54,12 @@ export interface GuideMessage {
 export interface GuideOptions {
   /** The chat so far, oldest first, without the message being answered. */
   history?: readonly GuideMessage[];
-  /** App language, used only when the messages do not show one. */
+  /**
+   * UI language. Reply language always follows the UI (safety audit
+   * P1-5), whatever language the message is written in, so the spoken
+   * voice matches the reply. Roman Bangla input in a Bangla UI is
+   * answered in Bangla script for the same reason.
+   */
   language?: 'en' | 'bn';
   now?: number;
   /** Answer the last user message in `history` again, in other words. */
@@ -396,9 +405,17 @@ export function generateLocalCbtReply(
   }
   const messages = currentConversation(before, at);
   const state = readChat(messages);
-  const lang = detectLanguage(userText) ?? state.lang ?? language;
-
-  if (isCrisisMessage(userText)) return CRISIS_REPLY[lang];
+  // Reply language = UI language, always (see GuideOptions.language).
+  const lang: GuideLang = language;
+  const prevUser = messages[lastUserIndex(messages)]?.content ?? null;
+  const need = safetyNeedFor(userText, prevUser);
+  // Worrying physical symptoms get 999-first medical guidance before
+  // any grounding (P0-2); crisis (incl. short follow-ups, P1-1) gets
+  // the full crisis reply. Both together: medical first, then crisis.
+  if (need.physical && need.crisis)
+    return `${MEDICAL_SAFETY_BLOCK[lang]}\n\n${CRISIS_REPLY[lang]}`;
+  if (need.physical) return MEDICAL_SAFETY_BLOCK[lang];
+  if (need.crisis) return CRISIS_REPLY[lang];
 
   replaced.forEach((message, i) => {
     const said = message.role === 'assistant' && recognise(message.content);

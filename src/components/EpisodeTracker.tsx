@@ -13,6 +13,7 @@ import {
   addItem,
   deleteItem,
   getUserDoc,
+  replaceUserDoc,
   setUserDoc,
   updateItem,
 } from '../lib/db';
@@ -40,6 +41,7 @@ import {
   LoadErrorNotice,
   PageHeader,
   PrimaryButton,
+  CrisisTextBanner,
   SafetyNote,
   Screen,
   SectionTitle,
@@ -160,8 +162,9 @@ export default function EpisodeTracker() {
       // deleted when the check-in copy is stale.
       let deletedCheckinDates: Record<string, number> = {};
       let deletedEpisodeIds: Record<string, number> = {};
+      let wipedAt = 0;
       try {
-        const [dc, de] = await Promise.all([
+        const [dc, de, dt] = await Promise.all([
           getUserDoc<{ dates?: Record<string, number> }>(
             uid,
             'settings',
@@ -172,9 +175,11 @@ export default function EpisodeTracker() {
             'settings',
             'deletedEpisodes',
           ),
+          getUserDoc<{ wipedAt?: number }>(uid, 'settings', 'dataTombstones'),
         ]);
         deletedCheckinDates = dc?.dates ?? {};
         deletedEpisodeIds = de?.ids ?? {};
+        if (typeof dt?.wipedAt === 'number') wipedAt = dt.wipedAt;
       } catch {
         /* tombstones best-effort; deterministic ids still dedupe */
       }
@@ -185,11 +190,16 @@ export default function EpisodeTracker() {
         moodLogs,
         deletedCheckinDates,
         deletedEpisodeIds,
+        wipedAt,
         now: Date.now(),
       });
       for (const w of writes) {
         try {
-          await setUserDoc(uid, w.collection, w.id, w.data);
+          if (w.collection === 'dailyCheckins') {
+            await setUserDoc(uid, w.collection, w.id, w.data);
+          } else {
+            await replaceUserDoc(uid, w.collection, w.id, w.data);
+          }
         } catch {
           /* deterministic ids: Daily Check-in migration/queue retries */
         }
@@ -231,8 +241,8 @@ export default function EpisodeTracker() {
     (e) =>
       (filter === 'all' || e.classification === filter) &&
       (!query ||
-        e.context.toLowerCase().includes(query) ||
-        e.afterwards.toLowerCase().includes(query)),
+        (e.context ?? '').toLowerCase().includes(query) ||
+        (e.afterwards ?? '').toLowerCase().includes(query)),
   );
 
   const reset = () => {
@@ -356,7 +366,35 @@ export default function EpisodeTracker() {
           });
         }
       } else {
-        await addItem(uid, 'episodes', data);
+        // Same attack already recorded in today's check-in: link
+        // this manual record to it and remove the deterministic
+        // checkin_{today} duplicate instead of double-counting
+        // (P1-1). A second distinct attack (a manual episode is
+        // already linked) stays unlinked.
+        const todayCheckin = checkins.find((c) => c.date === todayKey);
+        const linked = linkedEpisodeForDate(rawItems, todayKey);
+        const linkToCheckin =
+          classification === 'yes' &&
+          Boolean(todayCheckin?.panic?.hadEpisode) &&
+          (!linked ||
+            linked.id === checkinEpisodeId(todayKey) ||
+            linked.source === 'checkin');
+        if (linkToCheckin && todayCheckin) {
+          await addItem(uid, 'episodes', {
+            ...data,
+            linkedCheckinDate: todayKey,
+            checkinPanic: { ...todayCheckin.panic, hadEpisode: true },
+          });
+          if (linked) {
+            try {
+              await deleteItem(uid, 'episodes', linked.id);
+            } catch {
+              /* dedupe shadows the duplicate until cleanup retries */
+            }
+          }
+        } else {
+          await addItem(uid, 'episodes', data);
+        }
       }
       reset();
     } catch {
@@ -409,8 +447,14 @@ export default function EpisodeTracker() {
         // Tombstone so migration does not recreate it from a stale
         // check-in, and clear the check-in's panic claim if present.
         try {
-          await setUserDoc(uid, 'settings', 'deletedEpisodes', {
-            ids: { [checkinEpisodeId(date)]: now },
+          const existing = await getUserDoc<{
+            ids?: Record<string, number>;
+          }>(uid, 'settings', 'deletedEpisodes').catch(() => null);
+          await replaceUserDoc(uid, 'settings', 'deletedEpisodes', {
+            ids: {
+              ...(existing?.ids ?? {}),
+              [checkinEpisodeId(date)]: now,
+            },
             updatedAt: now,
           });
         } catch {
@@ -484,15 +528,27 @@ export default function EpisodeTracker() {
         <div>
           {panicItems.length > 0 &&
             (() => {
-              const now = Date.now();
-              const dayMs = 24 * 60 * 60 * 1000;
-              const last7 = panicItems.filter(
-                (e) => e.createdAt >= now - 7 * dayMs,
+              // Local calendar days (today + previous 6), matching
+              // dashboard/report bucketing — not a rolling 7x24h
+              // window by createdAt (P1-5).
+              const dayKeys = (startOffset: number) => {
+                const keys = new Set<string>();
+                const noon = new Date();
+                noon.setHours(12, 0, 0, 0);
+                for (let i = startOffset; i < startOffset + 7; i += 1) {
+                  const d = new Date(noon);
+                  d.setDate(noon.getDate() - i);
+                  keys.add(localDateKey(d));
+                }
+                return keys;
+              };
+              const last7Keys = dayKeys(0);
+              const prev7Keys = dayKeys(7);
+              const last7 = panicItems.filter((e) =>
+                last7Keys.has(episodeLocalDate(e)),
               );
-              const prev7 = panicItems.filter(
-                (e) =>
-                  e.createdAt >= now - 14 * dayMs &&
-                  e.createdAt < now - 7 * dayMs,
+              const prev7 = panicItems.filter((e) =>
+                prev7Keys.has(episodeLocalDate(e)),
               );
               const avg = last7.length
                 ? (
@@ -680,6 +736,7 @@ export default function EpisodeTracker() {
                 />
               </Field>
 
+              <CrisisTextBanner text={[context, afterwards]} />
               <Field
                 label={tr(
                   'On reflection — was it actually a panic attack?',

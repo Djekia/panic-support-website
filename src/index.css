@@ -2,7 +2,10 @@
 
 /* Muted-text contrast: mist-600 in the light themes is darkened just
    enough to stay >= 4.5:1 on the tinted night-800 surface (small text
-   and placeholders use it). Keep that floor when retuning themes. */
+   and placeholders use it). Keep that floor when retuning themes.
+   Same floor for accent/error small text: kickers use glow-300 (not
+   glow-400, which fails on night-800 in light themes) and light-theme
+   rosesoft-300 is darkened to pass on night-800 and its own /10 tint. */
 
 @theme {
   --color-night-950: #f7f8f4;
@@ -26,7 +29,7 @@
   --color-mist-600: #576a5f;
   --color-softblue-300: #466d86;
   --color-warm-300: #846337;
-  --color-rosesoft-300: #a34f5d;
+  --color-rosesoft-300: #823f4a;
   --color-primary-500: #6d9f80;
   --color-primary-400: #3f7659;
   --color-primary-600: #3f7659;
@@ -185,7 +188,7 @@ html[data-theme="ocean"] {
   --color-mist-600: #47626b;
   --color-softblue-300: #35617e;
   --color-warm-300: #7d6034;
-  --color-rosesoft-300: #9c4a5a;
+  --color-rosesoft-300: #7d3b48;
   --color-primary-500: #4d9a92;
   --color-primary-400: #257a72;
   --color-primary-600: #257a72;
@@ -231,7 +234,7 @@ html[data-theme="sage"] {
   --color-mist-600: #50634b;
   --color-softblue-300: #466d86;
   --color-warm-300: #7d6034;
-  --color-rosesoft-300: #9c4a5a;
+  --color-rosesoft-300: #7d3b48;
   --color-primary-500: #6f9c63;
   --color-primary-400: #4a7a41;
   --color-primary-600: #4a7a41;
@@ -277,7 +280,7 @@ html[data-theme="lavender"] {
   --color-mist-600: #5a5179;
   --color-softblue-300: #4a6390;
   --color-warm-300: #7d6034;
-  --color-rosesoft-300: #9c4a6e;
+  --color-rosesoft-300: #7a3956;
   --color-primary-500: #8d7ab8;
   --color-primary-400: #6f5aa3;
   --color-primary-600: #6f5aa3;
@@ -323,7 +326,7 @@ html[data-theme="rose"] {
   --color-mist-600: #6e4f52;
   --color-softblue-300: #466d86;
   --color-warm-300: #846337;
-  --color-rosesoft-300: #9c4a5a;
+  --color-rosesoft-300: #7d3b48;
   --color-primary-500: #bc7a84;
   --color-primary-400: #a05260;
   --color-primary-600: #a05260;
@@ -413,6 +416,16 @@ html[data-theme="midnight"] {
 html[lang="bn"] body,
 html[lang="bn"] .font-display {
   font-family: "Noto Sans Bengali", var(--font-sans);
+}
+
+/* Bangla conjuncts break apart under the Latin eyebrow tracking
+   (tracking-[0.14em..0.2em] uppercase labels): never letter-space
+   Bangla text. Latin words inside BN mode lose tracking too — an
+   acceptable trade for unbroken conjuncts. */
+html[lang="bn"] *,
+html[lang="bn"] *::before,
+html[lang="bn"] *::after {
+  letter-spacing: normal !important;
 }
 
 .ambient {

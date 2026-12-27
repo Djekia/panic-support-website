@@ -21,12 +21,12 @@ const toSections = (chapters: Chapter[]): ReaderSection[] =>
 export const RESOURCE_CHAPTERS: Record<string, ReaderSection[]> = {
   'cci-panic': toSections([
     ['alarm-system', 'The body alarm', 'শরীরের অ্যালার্ম',
-      ['Panic can feel like an alarm ringing at full volume. The heart races, breathing changes, and the body prepares to escape — even when there is no real danger in front of you.',
+      ['Panic can feel like an alarm ringing at full volume. The heart races, breathing changes, and the body prepares to escape — even when nothing dangerous is obvious in front of you. That picture cannot rule out a medical problem — worrying symptoms mean call 999 first.',
        'Understanding this alarm does not make the feeling pleasant, but it can make it less mysterious. A wave usually peaks and then settles. New, different or severe symptoms still need urgent care — call 999 first.'],
       ['প্যানিক মনে হতে পারে পুরো জোরে অ্যালার্ম বাজছে। হৃৎস্পন্দন বাড়ে, শ্বাস বদলে যায়, শরীর পালানোর জন্য তৈরি হয় — সামনে আসল বিপদ না থাকলেও।',
        'এই অ্যালার্ম বুঝলে অনুভূতিটা সুখকর হয় না, কিন্তু রহস্য কমে। ঢেউ সাধারণত চরমে উঠে শান্ত হয়। নতুন, আলাদা বা গুরুতর লক্ষণে তবু জরুরি চিকিৎসা নিন — প্রথমে 999-এ কল করুন।']],
     ['panic-cycle', 'How the panic cycle turns', 'প্যানিক চক্র কীভাবে ঘোরে',
-      ['A harmless sensation is read as catastrophe: “I am dying” or “I am losing control.” Fear rises, the body reacts more strongly, and the stronger sensations seem to prove the fear.',
+      ['An ordinary sensation is read as catastrophe: “I am dying” or “I am losing control.” Fear rises, the body reacts more strongly, and the stronger sensations seem to prove the fear.',
        'The cycle has several points where it can slow down: noticing the sensation, questioning the catastrophic reading, and letting the wave pass without fighting every feeling.'],
       ['ক্ষতিহীন অনুভূতিকে বিপর্যয় ভাবা হয়: “আমি মারা যাচ্ছি” বা “আমি নিয়ন্ত্রণ হারাচ্ছি।” ভয় বাড়ে, শরীর আরও জোরে প্রতিক্রিয়া দেয়, আর তীব্র অনুভূতি ভয়টাকেই প্রমাণ মনে হয়।',
        'চক্রের কয়েকটি জায়গায় গতি কমানো যায়: অনুভূতিটা লক্ষ করা, ভয়ংকর ব্যাখ্যাকে প্রশ্ন করা, আর প্রতিটি অনুভূতির সঙ্গে লড়াই না করে ঢেউটা যেতে দেওয়া।']],

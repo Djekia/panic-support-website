@@ -25,7 +25,7 @@ export const CRISIS_REPLY: Copy = {
     '',
     'Please reach out right now:',
     '• Call 999 first — the Bangladesh national emergency number, free and open 24/7.',
-    '• To talk to someone, Kaan Pete Roi: 09612-119911 (daily 3pm–3am). In immediate danger, call 999 first.',
+    '• To talk to someone, Kaan Pete Roi: 09612-119911 (daily 3pm–3am, not 24/7; a normal call charge may apply). In immediate danger, call 999 first.',
     '• Contact a trusted relative or friend (you can use the "Reach someone" button at the top).',
     '• If you are near a clinic or hospital, ask someone to go with you or open Nearby Hospitals.',
     '',
@@ -36,7 +36,7 @@ export const CRISIS_REPLY: Copy = {
     '',
     'অনুগ্রহ করে এখনই যোগাযোগ করুন:',
     '• প্রথমে 999 নম্বরে কল করুন — এটি বাংলাদেশের জাতীয় জরুরি নম্বর, ফ্রি এবং ২৪ ঘণ্টা খোলা।',
-    '• কথা বলার জন্য কান পেতে রই: 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা)। জরুরি বিপদে আগে 999 নম্বরে কল করুন।',
+    '• কথা বলার জন্য কান পেতে রই: 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)। জরুরি বিপদে আগে 999 নম্বরে কল করুন।',
     '• বিশ্বস্ত কোনো আত্মীয় বা বন্ধুকে কল বা মেসেজ করুন (ওপরে "কারো কাছে পৌঁছান" বোতামটি ব্যবহার করতে পারেন)।',
     '• কাছের হাসপাতালের জরুরি বিভাগে যান, বা কাউকে সঙ্গে যেতে বলুন। "কাছের হাসপাতাল" পেজটিও খুলতে পারেন।',
     '',
@@ -47,7 +47,7 @@ export const CRISIS_REPLY: Copy = {
     '',
     'Onugroho kore ekhoni jogajog korun:',
     '• Prothome 999 number-e call korun — eta Bangladesh-er jatiyo joruri number, free ebong 24 ghonta khola.',
-    '• Kotha bolar jonno Kaan Pete Roi: 09612-119911 (protidin bikel 3ta–raat 3ta). Joruri bipode age 999 number-e call korun.',
+    '• Kotha bolar jonno Kaan Pete Roi: 09612-119911 (protidin bikel 3ta–raat 3ta, 24 ghonta noy; shadharon call charge lagte pare). Joruri bipode age 999 number-e call korun.',
     '• Bishwasto kono attiyo ba bondhuke call ba message korun (opore "Reach someone" button-ti bebohar korte paren).',
     '• Kacher hospital-er joruri bibhage jan, ba kauke shonge jete bolun. "Nearby Hospitals" page-tio khulte paren.',
     '',
@@ -59,9 +59,9 @@ export const SCRIPTS = {
   // ------------------------------------------- After a crisis message
   'care.ask': [
     {
-      en: 'Your safety comes first right now, before anything else.\n\n999 is free and open all day and night. To talk to someone, there is also Kaan Pete Roi: 09612-119911 (daily 3pm–3am).\n\nIs there someone with you, or someone you can call right now?',
-      bn: 'এই মুহূর্তে আপনার নিরাপত্তাই সবচেয়ে গুরুত্বপূর্ণ।\n\n999 দিনরাত খোলা, কল করতে টাকা লাগে না। কথা বলার জন্য কান পেতে রই-ও আছে: 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা)।\n\nআপনার সঙ্গে কি কেউ আছেন, বা এখনই কল করার মতো কেউ আছেন?',
-      rb: 'Ei muhurte apnar nirapottai shobcheye guruttopurno.\n\n999 din-raat khola, call korte taka lage na. Kotha bolar jonno Kaan Pete Roi-o ache: 09612-119911 (protidin bikel 3ta–raat 3ta).\n\nApnar shathe ki keu achen, ba ekhoni call korar moto keu achen?',
+      en: 'Your safety comes first right now, before anything else.\n\n999 is free and open all day and night. To talk to someone, there is also Kaan Pete Roi: 09612-119911 (daily 3pm–3am, not 24/7; a normal call charge may apply).\n\nIs there someone with you, or someone you can call right now?',
+      bn: 'এই মুহূর্তে আপনার নিরাপত্তাই সবচেয়ে গুরুত্বপূর্ণ।\n\n999 দিনরাত খোলা, কল করতে টাকা লাগে না। কথা বলার জন্য কান পেতে রই-ও আছে: 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)।\n\nআপনার সঙ্গে কি কেউ আছেন, বা এখনই কল করার মতো কেউ আছেন?',
+      rb: 'Ei muhurte apnar nirapottai shobcheye guruttopurno.\n\n999 din-raat khola, call korte taka lage na. Kotha bolar jonno Kaan Pete Roi-o ache: 09612-119911 (protidin bikel 3ta–raat 3ta, 24 ghonta noy; shadharon call charge lagte pare).\n\nApnar shathe ki keu achen, ba ekhoni call korar moto keu achen?',
     },
   ],
   'care.yes': [
@@ -73,9 +73,9 @@ export const SCRIPTS = {
   ],
   'care.no': [
     {
-      en: 'Thank you for telling me. You can still call 999 now, even if you are alone and do not know what to say. "I need help" is enough. To talk to someone, there is also Kaan Pete Roi: 09612-119911 (daily 3pm–3am).\n\nUntil someone is with you, move away from anything you could hurt yourself with, and go somewhere with other people if you can. A neighbour or a family member in the next room counts too.',
-      bn: 'জানানোর জন্য ধন্যবাদ। একা থাকলেও, কী বলবেন বুঝতে না পারলেও, এখনই 999 নম্বরে কল করতে পারেন। "আমার সাহায্য দরকার" বললেই যথেষ্ট। কথা বলার জন্য কান পেতে রই-ও আছে: 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা)।\n\nকেউ কাছে না আসা পর্যন্ত, যা দিয়ে নিজের ক্ষতি হতে পারে তা থেকে দূরে সরে যান। পারলে এমন জায়গায় যান যেখানে মানুষ আছে। প্রতিবেশী বা পাশের ঘরের কেউ হলেও চলবে।',
-      rb: 'Jananor jonno dhonnobad. Eka thakleo, ki bolben bujhte na parleo, ekhoni 999 number-e call korte paren. "Amar shahajjo dorkar" bollei jothesto. Kotha bolar jonno Kaan Pete Roi-o ache: 09612-119911 (protidin bikel 3ta–raat 3ta).\n\nKeu kache na asha porjonto, ja diye nijer khoti hote pare ta theke dure shore jan. Parle emon jaygay jan jekhane manush ache. Protibeshi ba pasher ghorer keu holeo cholbe.',
+      en: 'Thank you for telling me. You can still call 999 now, even if you are alone and do not know what to say. "I need help" is enough. To talk to someone, there is also Kaan Pete Roi: 09612-119911 (daily 3pm–3am, not 24/7; a normal call charge may apply).\n\nUntil someone is with you, move away from anything you could hurt yourself with, and go somewhere with other people if you can. A neighbour or a family member in the next room counts too.',
+      bn: 'জানানোর জন্য ধন্যবাদ। একা থাকলেও, কী বলবেন বুঝতে না পারলেও, এখনই 999 নম্বরে কল করতে পারেন। "আমার সাহায্য দরকার" বললেই যথেষ্ট। কথা বলার জন্য কান পেতে রই-ও আছে: 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)।\n\nকেউ কাছে না আসা পর্যন্ত, যা দিয়ে নিজের ক্ষতি হতে পারে তা থেকে দূরে সরে যান। পারলে এমন জায়গায় যান যেখানে মানুষ আছে। প্রতিবেশী বা পাশের ঘরের কেউ হলেও চলবে।',
+      rb: 'Jananor jonno dhonnobad. Eka thakleo, ki bolben bujhte na parleo, ekhoni 999 number-e call korte paren. "Amar shahajjo dorkar" bollei jothesto. Kotha bolar jonno Kaan Pete Roi-o ache: 09612-119911 (protidin bikel 3ta–raat 3ta, 24 ghonta noy; shadharon call charge lagte pare).\n\nKeu kache na asha porjonto, ja diye nijer khoti hote pare ta theke dure shore jan. Parle emon jaygay jan jekhane manush ache. Protibeshi ba pasher ghorer keu holeo cholbe.',
     },
   ],
 

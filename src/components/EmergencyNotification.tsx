@@ -558,17 +558,17 @@ export function EmergencyNotification({
             href="tel:999"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rosesoft-300/50 bg-rosesoft-300/20 px-4 text-sm font-semibold text-rosesoft-300 hover:bg-rosesoft-300/30"
           >
-            <IconHeart className="h-4 w-4" />
+            <IconHeart className="h-4 w-4 shrink-0" />
             {tr('Call 999 first (emergency)', 'প্রথমে 999-এ কল করুন (জরুরি)')}
           </a>
           <a
             href="tel:09612119911"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-night-700 px-4 text-sm font-semibold text-mist-100 hover:bg-night-850"
           >
-            <IconHeart className="h-4 w-4" />
+            <IconHeart className="h-4 w-4 shrink-0" />
             {tr(
-              'Kaan Pete Roi 09612-119911 (daily 3pm–3am, not 24/7)',
-              'কান পেতে রই 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়)',
+              'Kaan Pete Roi 09612-119911 (daily 3pm–3am, not 24/7; normal call charge may apply)',
+              'কান পেতে রই 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)',
             )}
           </a>
         </div>
@@ -620,7 +620,8 @@ export function EmergencyNotification({
             }
           >
             <textarea
-              rows={3}
+              rows={4}
+              className="min-h-28 [field-sizing:content]"
               maxLength={500}
               value={note}
               onChange={(event) => {

@@ -55,8 +55,8 @@ async function send(text: string) {
 it('continues the exercise from the chat, then starts over when it is cleared', async () => {
   const view = render(<AIChat onSettings={() => undefined} />);
   const first = await send('mon khub kharap');
-  expect(first).toContain('kotota bhari');
-  expect(await send('8')).toContain('10-er moddhe 8');
+  expect(first).toContain('Depression and exhaustion');
+  expect(await send('8')).toContain('8 out of 10');
 
   store.items = [];
   view.rerender(<AIChat onSettings={() => undefined} />);
@@ -83,7 +83,7 @@ it('continues the exercise when the free models are down', async () => {
   );
   store.items = [];
   render(<AIChat onSettings={() => undefined} />);
-  expect(await send('আমার খুব ভয় লাগছে')).toContain('কী ঘটতে পারে');
+  expect(await send('আমার খুব ভয় লাগছে')).toContain('Anxious thoughts');
 });
 
 it('continues the exercise when the browser is offline', async () => {
@@ -95,10 +95,10 @@ it('continues the exercise when the browser is offline', async () => {
   vi.stubGlobal('fetch', fetched);
   try {
     render(<AIChat onSettings={() => undefined} />);
-    expect(await send('mon khub kharap')).toContain('kotota bhari');
+    expect(await send('mon khub kharap')).toContain('Depression and exhaustion');
     // Cloud sends need a few seconds between them.
     clock.mockReturnValue(start + 60_000);
-    expect(await send('8')).toContain('10-er moddhe 8');
+    expect(await send('8')).toContain('8 out of 10');
     expect(fetched).not.toHaveBeenCalled();
   } finally {
     online.mockRestore();

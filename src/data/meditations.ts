@@ -107,7 +107,7 @@ export const MEDITATIONS: Meditation[] = [
       'Now pause. You have just traveled through all five senses. Notice where your attention is now. It is here, in this room, in this moment. The worried thoughts may still be nearby, but you are anchored in the present.',
       'Let us do one more gentle round, a little quicker this time. Name five things you see. Four things you feel. Three things you hear. Two things you smell. One thing you taste. Take your time.',
       'Feel your feet on the ground. Feel the steadiness of the surface holding you up. You are here. Notice the support beneath you in this moment.',
-      'Anxiety tells us we are in danger, but right now, in this present moment, look around you and notice what is actually here. This feeling will pass, as all feelings do.',
+      'Anxiety can tell us we are in danger. Look around and notice what is actually here. Feelings usually change over time; if you have worrying physical symptoms or feel unsafe, stop and call 999 or seek urgent care.',
       'When you are ready, take one slow, full breath in, and let it out completely. Gently stretch, or simply sit quietly for a moment longer.',
       'Well done. You can return to this five senses practice anytime you need to come back to the present.',
     ],

@@ -16,6 +16,7 @@
  * silently wiped); the in-memory copy is used instead.
  */
 import { checkinStorageKey, type DailyCheckIn } from './checkin';
+import { registerEncryptionKeyReset } from './encryptionKeys';
 
 const KEY_DB_NAME = 'psw-secure-storage';
 const KEY_STORE_NAME = 'keys';
@@ -93,6 +94,9 @@ function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 let keyPromise: Promise<CryptoKey> | null = null;
+registerEncryptionKeyReset(KEY_ID, () => {
+  keyPromise = null;
+});
 
 function getEncryptionKey(): Promise<CryptoKey> {
   if (!keyPromise) {
@@ -234,6 +238,9 @@ export function clearCheckInCache(uid: string | null): void {
   writeGenerations.set(cacheKey, generationOf(cacheKey) + 1);
   memoryCache.delete(cacheKey);
   syncMemoryCache.delete(cacheKey);
+  // Next flush refetches the wipe generation from the cloud; a
+  // stale cached generation must not outlive the scope clear.
+  if (uid) tombstoneCache.delete(uid);
 }
 
 /**
@@ -252,6 +259,10 @@ export interface PendingSyncOp {
   data?: Record<string, unknown>;
   queuedAt: number;
   attempts: number;
+  /** Per-enqueue identity: a coalesced newer write to the same doc
+   *  keeps the id but gets a fresh nonce, so a flush can tell it
+   *  apart from the snapshot entry it replaced (P0-1). */
+  nonce?: string;
 }
 
 export interface PendingSyncState {
@@ -328,25 +339,35 @@ function isSyncState(value: unknown): value is PendingSyncState {
   );
 }
 
-export async function readPendingSync(
+const cloneSyncState = (state: PendingSyncState): PendingSyncState =>
+  JSON.parse(JSON.stringify(state)) as PendingSyncState;
+
+async function readPendingSyncRaw(
   uid: string | null,
 ): Promise<PendingSyncState> {
   const cacheKey = uid ?? 'guest';
   try {
     const raw = localStorage.getItem(syncStorageKey(uid));
-    if (!raw) return syncMemoryCache.get(cacheKey) ?? emptySyncState();
+    if (!raw)
+      return cloneSyncState(syncMemoryCache.get(cacheKey) ?? emptySyncState());
     const parsed = await decryptJson(raw);
     if (isSyncState(parsed)) {
-      syncMemoryCache.set(cacheKey, parsed);
-      return parsed;
+      syncMemoryCache.set(cacheKey, cloneSyncState(parsed));
+      return cloneSyncState(parsed);
     }
   } catch {
     /* fall through to memory copy */
   }
-  return syncMemoryCache.get(cacheKey) ?? emptySyncState();
+  return cloneSyncState(syncMemoryCache.get(cacheKey) ?? emptySyncState());
 }
 
-export async function writePendingSync(
+export async function readPendingSync(
+  uid: string | null,
+): Promise<PendingSyncState> {
+  return readPendingSyncRaw(uid);
+}
+
+async function writePendingSyncRaw(
   uid: string | null,
   state: PendingSyncState,
   expectedGeneration?: number,
@@ -354,7 +375,7 @@ export async function writePendingSync(
   const cacheKey = uid ?? 'guest';
   const generation = expectedGeneration ?? generationOf(cacheKey);
   if (generationOf(cacheKey) !== generation) return; // wiped meanwhile
-  syncMemoryCache.set(cacheKey, state);
+  syncMemoryCache.set(cacheKey, cloneSyncState(state));
   try {
     if (
       state.queue.length === 0 &&
@@ -373,23 +394,84 @@ export async function writePendingSync(
   }
 }
 
+/**
+ * One serialised chain per scope for every pending-sync
+ * read-modify-write (enqueue, tombstone record/clear, routine
+ * tombstones, flush snapshot/final merge). Decryption is async, so
+ * unserialised writers each read the same base and the later write
+ * silently dropped the other's ops (P0-1). The lock is never held
+ * across a cloud write, so enqueue-during-flush still works.
+ */
+const pendingSyncChains = new Map<string, Promise<unknown>>();
+
+export function withPendingSyncLock<T>(
+  uid: string | null,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const cacheKey = uid ?? 'guest';
+  const run = (pendingSyncChains.get(cacheKey) ?? Promise.resolve()).then(
+    fn,
+    fn,
+  );
+  pendingSyncChains.set(
+    cacheKey,
+    run.catch(() => undefined),
+  );
+  return run;
+}
+
+/** Serialised read-modify-write of the pending-sync state. */
+export function mutatePendingSync(
+  uid: string | null,
+  mutator: (state: PendingSyncState) => void,
+): Promise<PendingSyncState> {
+  return withPendingSyncLock(uid, async () => {
+    const generation = generationOf(uid ?? 'guest');
+    const state = await readPendingSyncRaw(uid);
+    mutator(state);
+    await writePendingSyncRaw(uid, state, generation);
+    return cloneSyncState(state);
+  });
+}
+
+export async function writePendingSync(
+  uid: string | null,
+  state: PendingSyncState,
+  expectedGeneration?: number,
+): Promise<void> {
+  await withPendingSyncLock(uid, () =>
+    writePendingSyncRaw(uid, state, expectedGeneration),
+  );
+}
+
+let nonceCounter = 0;
+const nextNonce = (): string =>
+  `${Date.now().toString(36)}-${(nonceCounter += 1).toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
+
 /** Enqueue ops, coalescing writes to the same document. */
 export async function enqueuePendingSync(
   uid: string | null,
-  ops: Omit<PendingSyncOp, 'id' | 'queuedAt' | 'attempts'>[],
+  ops: Omit<PendingSyncOp, 'id' | 'queuedAt' | 'attempts' | 'nonce'>[],
 ): Promise<PendingSyncState> {
-  const generation = generationOf(uid ?? 'guest');
-  const state = await readPendingSync(uid);
-  const now = Date.now();
-  for (const op of ops) {
-    const id = `${op.collection}/${op.docId}`;
-    state.queue = state.queue.filter((q) => q.id !== id);
-    // A fresh write to the same doc supersedes its dead-letter entry.
-    if (state.deadLetter) state.deadLetter = state.deadLetter.filter((d) => d.id !== id);
-    state.queue.push({ ...op, id, queuedAt: now, attempts: 0 });
-  }
-  await writePendingSync(uid, state, generation);
-  return state;
+  return mutatePendingSync(uid, (state) => {
+    const now = Date.now();
+    for (const op of ops) {
+      const id = `${op.collection}/${op.docId}`;
+      state.queue = state.queue.filter((q) => q.id !== id);
+      // A fresh write to the same doc supersedes its dead-letter entry.
+      if (state.deadLetter)
+        state.deadLetter = state.deadLetter.filter((d) => d.id !== id);
+      state.queue.push({
+        ...op,
+        id,
+        queuedAt: now,
+        attempts: 0,
+        nonce: nextNonce(),
+      });
+    }
+  });
 }
 
 export interface CheckinTombstones {
@@ -418,7 +500,6 @@ export function rememberWipedAt(uid: string, wipedAt: number): void {
 
 const TOMBSTONE_TTL_MS = 15000;
 
-
 /**
  * Delete tombstones for merge surfaces: local pending deletes plus
  * the cloud deletedCheckins / dataTombstones docs. Best-effort —
@@ -446,7 +527,9 @@ export async function readCheckinTombstones(
   }
   const pending = await readPendingSync(uid);
   const deletedDates = { ...pending.deletedCheckinDates };
-  let wipedAt = 0;
+  // A failed/offline cloud read must not erase a known wipe
+  // generation; only a successful read replaces it.
+  let wipedAt = uid ? (tombstoneCache.get(uid)?.value.wipedAt ?? 0) : 0;
   if (uid) {
     try {
       const { getUserDoc } = await import('./db');
@@ -470,7 +553,8 @@ export async function readCheckinTombstones(
         if (typeof at === 'number')
           deletedDates[d] = Math.max(deletedDates[d] ?? 0, at);
       }
-      if (typeof tombstones?.wipedAt === 'number') wipedAt = tombstones.wipedAt;
+      wipedAt =
+        typeof tombstones?.wipedAt === 'number' ? tombstones.wipedAt : 0;
     } catch {
       /* local tombstones still apply */
     }
@@ -487,22 +571,18 @@ export async function recordDeletedCheckinDate(
   date: string,
   deletedAt = Date.now(),
 ): Promise<void> {
-  const generation = generationOf(uid ?? 'guest');
-  const state = await readPendingSync(uid);
-  state.deletedCheckinDates[date] = deletedAt;
-  await writePendingSync(uid, state, generation);
+  await mutatePendingSync(uid, (state) => {
+    state.deletedCheckinDates[date] = deletedAt;
+  });
 }
 
 export async function clearDeletedCheckinDate(
   uid: string | null,
   date: string,
 ): Promise<void> {
-  const generation = generationOf(uid ?? 'guest');
-  const state = await readPendingSync(uid);
-  if (date in state.deletedCheckinDates) {
+  await mutatePendingSync(uid, (state) => {
     delete state.deletedCheckinDates[date];
-    await writePendingSync(uid, state, generation);
-  }
+  });
 }
 
 /**
@@ -546,21 +626,67 @@ function errorCode(err: unknown): string {
   return code.replace(/^firestore\//, '');
 }
 
+/** Tombstone/settings docs that must survive a wipe-generation prune. */
+const WIPE_EXEMPT_DOCS = new Set([
+  'settings/deletedCheckins',
+  'settings/deletedEpisodes',
+  'settings/deletedRoutine',
+  'settings/dataTombstones',
+]);
+
+/**
+ * A queued write from before a delete-all wipe (on any device) must
+ * never be flushed back into the wiped account (P0-2). Deletes and
+ * the tombstone docs themselves are exempt — they only remove or
+ * guard data. Only queuedAt decides: an explicit post-wipe restore
+ * of an old backup legitimately re-queues old payloads, and the
+ * import/migration paths gate pre-wipe data themselves.
+ */
+export function isPreWipeOp(op: PendingSyncOp, wipedAt: number): boolean {
+  if (!wipedAt || wipedAt <= 0) return false;
+  if (op.kind === 'delete') return false;
+  if (WIPE_EXEMPT_DOCS.has(op.id)) return false;
+  return op.queuedAt <= wipedAt;
+}
+
 async function processPendingSyncInner(
   uid: string,
   write: (op: PendingSyncOp) => Promise<void>,
 ): Promise<number> {
   const generation = generationOf(uid);
+  // Wipe generation first, before any queued write reaches the
+  // cloud: mount surfaces flush before their own tombstone load
+  // resolves, so the flush itself must know the generation (P0-2).
+  // readCheckinTombstones is cached (15s) and time-capped offline.
+  let wipedAt = tombstoneCache.get(uid)?.value.wipedAt ?? 0;
+  try {
+    const tombstones = await readCheckinTombstones(uid);
+    wipedAt = tombstones.wipedAt;
+  } catch {
+    /* cached generation still applies */
+  }
   // Loop: ops enqueued while a flush was running (routine writes do
   // this) must not be overwritten by the flush's final queue write.
-  for (;;) {
+  for (let iteration = 0; iteration < 20; iteration += 1) {
     if (generationOf(uid) !== generation) return 0; // wiped mid-flush
-    const state = await readPendingSync(uid);
-    if (state.queue.length === 0) return 0;
-    const snapshotIds = new Set(state.queue.map((op) => op.id));
+    // Snapshot + prune under the lock; cloud writes happen outside
+    // it so a concurrent enqueue is never blocked behind the network.
+    const snapshot = await withPendingSyncLock(uid, async () => {
+      const state = await readPendingSyncRaw(uid);
+      const kept = state.queue.filter((op) => !isPreWipeOp(op, wipedAt));
+      if (kept.length !== state.queue.length) {
+        state.queue = kept;
+        await writePendingSyncRaw(uid, state, generation);
+      }
+      return kept.map((op) => ({ ...op }));
+    });
+    if (snapshot.length === 0) return 0;
+    const snapshotById = new Map(snapshot.map((op) => [op.id, op]));
     const remaining: PendingSyncOp[] = [];
+    const newDeadLetter: DeadLetterOp[] = [];
+    const confirmedCheckinDeletes: string[] = [];
     let failed = false;
-    for (const op of state.queue) {
+    for (const op of snapshot) {
       if (failed) {
         remaining.push(op);
         continue;
@@ -569,9 +695,7 @@ async function processPendingSyncInner(
       try {
         await write(op);
         if (op.collection === 'dailyCheckins' && op.kind === 'delete') {
-          // Cloud confirmed the delete; the tombstone has done its job
-          // locally. (The cloud tombstone doc still guards other devices.)
-          delete state.deletedCheckinDates[op.docId];
+          confirmedCheckinDeletes.push(op.docId);
         }
       } catch (err) {
         const code = errorCode(err);
@@ -580,51 +704,57 @@ async function processPendingSyncInner(
           (code === 'permission-denied' &&
             op.attempts + 1 >= PERMISSION_DENIED_MAX_ATTEMPTS);
         if (permanent) {
-          // Poisoned op: move it aside and keep flushing the rest
-          // instead of blocking every later write forever.
-          state.deadLetter = [
-            ...(state.deadLetter ?? []),
-            {
-              id: op.id,
-              collection: op.collection,
-              docId: op.docId,
-              kind: op.kind,
-              data: op.data,
-              code,
-              droppedAt: Date.now(),
-            },
-          ].slice(-20);
+          newDeadLetter.push({
+            id: op.id,
+            collection: op.collection,
+            docId: op.docId,
+            kind: op.kind,
+            data: op.data,
+            code,
+            droppedAt: Date.now(),
+          });
           continue;
         }
         failed = true;
         remaining.push({ ...op, attempts: op.attempts + 1 });
       }
     }
-    const latest = await readPendingSync(uid);
-    const arrivedDuringFlush = latest.queue.filter(
-      (op) => !snapshotIds.has(op.id),
-    );
-    // Tombstones recorded during the flush win over our snapshot.
-    state.deletedCheckinDates = {
-      ...state.deletedCheckinDates,
-      ...latest.deletedCheckinDates,
-    };
-    state.deletedRoutineIds = {
-      ...(state.deletedRoutineIds ?? {}),
-      ...(latest.deletedRoutineIds ?? {}),
-    };
-    state.deadLetter = [
-      ...(latest.deadLetter ?? []),
-      ...(state.deadLetter ?? []).filter(
-        (d) =>
-          !(latest.deadLetter ?? []).some(
-            (x) => x.id === d.id && x.droppedAt === d.droppedAt,
-          ),
-      ),
-    ].slice(-20);
     if (generationOf(uid) !== generation) return 0; // wiped mid-flush
-    state.queue = [...remaining, ...arrivedDuringFlush];
-    await writePendingSync(uid, state, generation);
-    if (failed || arrivedDuringFlush.length === 0) return state.queue.length;
+    // Final merge under the lock. Anything in the latest queue that
+    // is not the exact snapshot entry (different nonce, or a new id)
+    // arrived during the flush — including a coalesced newer write
+    // to a document already in the snapshot, which the old id-only
+    // filter silently dropped (P0-1). Newer arrivals supersede the
+    // snapshot's remaining/dead-letter outcome for the same doc.
+    const result = await withPendingSyncLock(uid, async () => {
+      const latest = await readPendingSyncRaw(uid);
+      const arrived = latest.queue.filter((op) => {
+        const snap = snapshotById.get(op.id);
+        return (
+          !snap || snap.nonce !== op.nonce || snap.queuedAt !== op.queuedAt
+        );
+      });
+      const arrivedIds = new Set(arrived.map((op) => op.id));
+      const keptRemaining = remaining.filter((op) => !arrivedIds.has(op.id));
+      for (const date of confirmedCheckinDeletes) {
+        // Only clear the tombstone if no newer write for that date
+        // arrived during the flush (a recreation keeps its guard
+        // until its own write confirms).
+        if (!arrivedIds.has(`dailyCheckins/${date}`)) {
+          delete latest.deletedCheckinDates[date];
+        }
+      }
+      latest.deadLetter = [
+        ...(latest.deadLetter ?? []).filter((d) => !arrivedIds.has(d.id)),
+        ...newDeadLetter.filter((d) => !arrivedIds.has(d.id)),
+      ].slice(-20);
+      latest.queue = [...keptRemaining, ...arrived];
+      await writePendingSyncRaw(uid, latest, generation);
+      return { length: latest.queue.length, arrived: arrived.length };
+    });
+    if (failed || result.arrived === 0) return result.length;
   }
+  // Continuous edits during flush: leave the rest queued for the
+  // next retry instead of looping forever.
+  return (await readPendingSyncRaw(uid)).queue.length;
 }

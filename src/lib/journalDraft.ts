@@ -86,6 +86,8 @@ export const removeJournalDraft = (scope: DataScope): void =>
 export const flushJournalDraftWrites = (scope: DataScope): Promise<void> =>
   store.flush(scope);
 
+export const decryptJournalDraft = (raw: string): Promise<JournalDraft> =>
+  store.decryptRaw(raw);
 export const clearJournalDraftCache = (scope: DataScope): void =>
   store.clearCache(scope);
 

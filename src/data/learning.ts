@@ -37,7 +37,7 @@ export const LEARNING_RESOURCES: LearningResource[] = [
     tagline: 'A free CBT workbook: how panic develops and how to dismantle it.',
     taglineBn: 'বিনামূল্যের CBT ওয়ার্কবুক: প্যানিক কীভাবে তৈরি হয় আর কীভাবে তা ভাঙা যায়।',
     summary: [
-      'This free workbook explains panic as a misfiring of the body\u2019s alarm system: harmless physical sensations get interpreted as catastrophic threats ("I\u2019m dying", "I\u2019m losing control"), which spikes fear, which intensifies the sensations — the panic cycle.',
+      'This free workbook explains panic as a misfiring of the body\u2019s alarm system: ordinary physical sensations get interpreted as catastrophic threats ("I\u2019m dying", "I\u2019m losing control"), which spikes fear, which intensifies the sensations — the panic cycle.',
       'It walks you through identifying your own catastrophic interpretations, testing them against evidence, dropping "safety behaviours" (things you do to prevent the feared catastrophe, which secretly keep the fear alive), and gradually facing avoided situations.',
     ],
     summaryBn: [
@@ -45,7 +45,7 @@ export const LEARNING_RESOURCES: LearningResource[] = [
       'এতে নিজের ভয়ংকর ব্যাখ্যাগুলো চেনা, প্রমাণ দিয়ে সেগুলো যাচাই করা, “নিরাপত্তা আচরণ” (ভয়ের ঘটনা ঠেকাতে করা কাজ, যা গোপনে ভয়টাকে বাঁচিয়ে রাখে) ছাড়া, আর ধীরে ধীরে এড়িয়ে চলা পরিস্থিতির মুখোমুখি হওয়ার ধাপগুলো দেখানো হয়েছে।',
     ],
     keyPoints: [
-      'Panic is often the alarm system firing when there is no real danger — very uncomfortable, and panic waves usually pass. But that cannot rule out a medical problem: new, different or severe symptoms (chest pain, trouble breathing, fainting) need urgent care — call 999 first.',
+      'Panic is often described as the alarm system firing at full volume — very uncomfortable, and panic waves usually ease. But that description cannot rule out a medical problem: new, different or severe symptoms (chest pain, trouble breathing, fainting) need urgent care — call 999 first.',
       'Catastrophic misinterpretation of body sensations is the engine of the panic cycle.',
       'Safety behaviours (always carrying water, never being alone, distraction rituals) maintain panic long-term.',
       'Thought challenging: collect evidence for and against the feared outcome, then write a balanced alternative.',
@@ -254,7 +254,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { term: 'Safety behaviour', termBn: 'নিরাপত্তা আচরণ', meaning: 'Something you do to prevent a feared catastrophe (always carrying water, never being alone) that quietly keeps the fear alive.', meaningBn: 'ভয়ের ঘটনা ঠেকাতে করা কাজ (সবসময় পানি সঙ্গে রাখা, কখনো একা না থাকা), যা নীরবে ভয়টাকে বাঁচিয়ে রাখে।', resourceId: 'cci-panic' },
   { term: 'Thought record', termBn: 'ভাবনার হিসাব', meaning: 'Writing down a situation, the automatic thought, evidence for and against it, and a balanced alternative.', meaningBn: 'পরিস্থিতি, হঠাৎ আসা ভাবনা, তার পক্ষে ও বিপক্ষে প্রমাণ, আর ভারসাম্যপূর্ণ বিকল্প লিখে রাখা।', resourceId: 'cci-panic' },
   { term: 'Rumination', termBn: 'বারবার ভাবা (রুমিনেশন)', meaning: 'Going over worries again and again without solving them, which keeps anxiety switched on.', meaningBn: 'সমস্যার সমাধান না করে দুশ্চিন্তা বারবার ঘুরিয়ে ভাবা, যা উদ্বেগ চালু রাখে।', resourceId: 'cci-worry' },
-  { term: 'Catastrophic misinterpretation', termBn: 'ভয়ংকর ভুল ব্যাখ্যা', meaning: 'Reading a harmless sensation (racing heart, dizziness) as a sign of disaster, which fuels panic.', meaningBn: 'ক্ষতিহীন অনুভূতিকে (বুক ধড়ফড়, মাথা ঘোরা) বিপর্যয়ের লক্ষণ ভাবা, যা প্যানিককে বাড়িয়ে তোলে।', resourceId: 'cci-health-anxiety' },
+  { term: 'Catastrophic misinterpretation', termBn: 'ভয়ংকর ভুল ব্যাখ্যা', meaning: 'Reading an ordinary sensation (racing heart, dizziness) as a sign of disaster, which fuels panic. Worrying symptoms still need urgent care first — call 999.', meaningBn: 'সাধারণ অনুভূতিকে (বুক ধড়ফড়, মাথা ঘোরা) বিপর্যয়ের লক্ষণ ভাবা, যা প্যানিককে বাড়িয়ে তোলে। উদ্বেগজনক লক্ষণ থাকলে আগে জরুরি চিকিৎসা নিন — 999-এ কল করুন।', resourceId: 'cci-health-anxiety' },
 ];
 
 /* ------------------------------------------------------------------ */

@@ -27,8 +27,10 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
   updateDoc,
+  where,
   type Firestore,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
@@ -499,6 +501,57 @@ describe('adminUsers/{uid}', () => {
     );
   });
 
+  it('directory email is bound to the token email', async () => {
+    const aliceDb = verifiedDb(ALICE); // token email alice@example.com
+    // Someone else's email (e.g. the admin's) cannot be recorded.
+    await assertFails(
+      setDoc(doc(aliceDb, 'adminUsers', ALICE), {
+        ...adminSummary(ALICE),
+        email: 'hasan.tng33@gmail.com',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'adminUsers', ALICE), {
+        ...adminSummary(ALICE),
+        email: 'bob@example.com',
+      }),
+    );
+    // Own email (any case) and empty email are fine.
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'adminUsers', ALICE), {
+        ...adminSummary(ALICE),
+        email: 'Alice@Example.com',
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'adminUsers', ALICE), {
+        ...adminSummary(ALICE),
+        email: '',
+      }),
+    );
+    // A token with no email claim may not claim any address.
+    const noEmailDb = dbOf(
+      testEnv.authenticatedContext('carol', {
+        email_verified: true,
+        firebase: { sign_in_provider: 'github.com' },
+      }),
+    );
+    await assertFails(
+      setDoc(doc(noEmailDb, 'adminUsers', 'carol'), {
+        ...adminSummary('carol'),
+        email: 'carol@example.com',
+        provider: 'github.com',
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(noEmailDb, 'adminUsers', 'carol'), {
+        ...adminSummary('carol'),
+        email: '',
+        provider: 'github.com',
+      }),
+    );
+  });
+
   it('verified-email admin can read summaries; unverified cannot', async () => {
     const aliceDb = verifiedDb(ALICE);
     await assertSucceeds(setDoc(doc(aliceDb, 'adminUsers', ALICE), adminSummary(ALICE)));
@@ -545,6 +598,40 @@ describe('siteContent/{id}', () => {
     await assertSucceeds(getDoc(doc(aliceDb, 'siteContent', 'note1')));
     const anonDb = dbOf(testEnv.unauthenticatedContext());
     await assertFails(getDoc(doc(anonDb, 'siteContent', 'note1')));
+  });
+
+  it('drafts are hidden from verified users; admin/moderator can read them', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(dbOf(ctx), 'siteContent', 'published-note'), {
+        ...siteContent('seed'),
+        published: true,
+      });
+      await setDoc(doc(dbOf(ctx), 'siteContent', 'draft-note'), {
+        ...siteContent('seed'),
+        published: false,
+      });
+    });
+    const aliceDb = verifiedDb(ALICE);
+    await assertSucceeds(getDoc(doc(aliceDb, 'siteContent', 'published-note')));
+    await assertFails(getDoc(doc(aliceDb, 'siteContent', 'draft-note')));
+    // Whole-collection list is denied for regular users (rules are not
+    // filters); the published-only query the client now uses succeeds.
+    await assertFails(getDocs(collection(aliceDb, 'siteContent')));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(aliceDb, 'siteContent'),
+          where('published', '==', true),
+        ),
+      ),
+    );
+    // Authors still see drafts.
+    await seedModerators(MOD_EMAIL);
+    await assertSucceeds(
+      getDoc(doc(moderatorDb(), 'siteContent', 'draft-note')),
+    );
+    await assertSucceeds(getDoc(doc(adminDb(), 'siteContent', 'draft-note')));
+    await assertSucceeds(getDocs(collection(adminDb(), 'siteContent')));
   });
 
   it('non-admins cannot write site content, even with a valid shape', async () => {
@@ -621,6 +708,8 @@ function moderatorDoc(
     displayName: '',
     appointedBy,
     appointedAt: 3,
+    expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+    scopes: ['content'],
   };
 }
 
@@ -840,6 +929,22 @@ describe('moderators/{email} and moderator powers', () => {
     );
     await assertSucceeds(deleteDoc(doc(db, 'moderators', MOD_EMAIL)));
     await assertSucceeds(deleteDoc(doc(db, 'adminUsers', ALICE)));
+  });
+
+  it('legacy grant without expiry/scopes confers no powers', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const { expiresAt: _e, scopes: _s, ...legacy } = moderatorDoc(MOD_EMAIL);
+      await setDoc(doc(dbOf(ctx), 'moderators', MOD_EMAIL), legacy);
+    });
+    await assertFails(
+      setDoc(doc(moderatorDb(), 'siteContent', 'note1'), siteContent(MOD_UID)),
+    );
+    // Admin cannot (re)create the legacy shape either.
+    const { expiresAt: _e2, scopes: _s2, ...legacy } =
+      moderatorDoc('new-mod@example.com');
+    await assertFails(
+      setDoc(doc(adminDb(), 'moderators', 'new-mod@example.com'), legacy),
+    );
   });
 
   it('moderator can read own moderator doc but not others or the list', async () => {

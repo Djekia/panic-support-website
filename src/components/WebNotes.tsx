@@ -16,7 +16,7 @@ export default function WebNotes({
   notes: WebNote[];
   ariaLabel: string;
 }) {
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -35,10 +35,12 @@ export default function WebNotes({
           return (
             <Card key={note.id} className="min-w-0 flex flex-col">
               <p className="mb-2 break-words text-xs font-semibold uppercase tracking-[0.12em] text-glow-300">
-                {note.label}
+                {language === 'bn' && note.labelBn ? note.labelBn : note.label}
               </p>
               <p className="mb-3 break-words text-base leading-relaxed text-mist-100 [overflow-wrap:anywhere]">
-                {note.summary}
+                {language === 'bn' && note.summaryBn
+                  ? note.summaryBn
+                  : note.summary}
               </p>
               <p className="mt-auto break-words text-[13px] leading-relaxed text-mist-500">
                 {tr(`Summarised from ${note.speaker} · `, `${note.speaker} থেকে সংক্ষেপ · `)}

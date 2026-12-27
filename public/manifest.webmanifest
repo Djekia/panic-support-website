@@ -8,7 +8,7 @@
   "display": "standalone",
   "background_color": "#101713",
   "theme_color": "#101713",
-  "description": "A private, calm companion for panic and anxiety support.",
+  "description": "A private self-help companion for panic and anxiety. Not medical advice or treatment. In immediate danger, call 999 first.",
   "icons": [
     {
       "src": "/icon-192.png",

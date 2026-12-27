@@ -136,6 +136,18 @@ export interface SiteContentItem {
   title: string;
   subtitle: string;
   body: string;
+  /** Bangla versions; when absent, BN UI shows a disclosure, not silence. */
+  titleBn?: string;
+  subtitleBn?: string;
+  bodyBn?: string;
+  /**
+   * Faith path this item belongs to. Motivational items with a
+   * faithPath are shown only to users who chose that path (never to
+   * secular/no-choice users); faith-section items likewise, with
+   * untagged legacy faith items treated as the Islam path they were
+   * previously shown under.
+   */
+  faithPath?: 'islam' | 'hinduism' | 'christianity' | 'secular';
   reference: string;
   sourceUrl: string;
   published: boolean;

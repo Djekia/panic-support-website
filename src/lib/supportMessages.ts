@@ -3,6 +3,7 @@
  * Includes built-in defaults plus user-customized messages synced under
  * `users/{uid}/settings/supportMessages` and AES-GCM encrypted locally.
  */
+import { registerEncryptionKeyReset } from './encryptionKeys';
 import type { SupportMessageTemplate } from '../types';
 // ./db (Firestore) is imported dynamically in the sync functions below
 // so the entry chunk does not pull the Firestore SDK into the
@@ -25,9 +26,9 @@ export const DEFAULT_SUPPORT_MESSAGES: SupportMessageTemplateBn[] = [
     id: 'panic',
     label: 'Panic wave',
     labelBn: 'প্যানিকের ঢেউ',
-    text: "I'm having a panic wave right now. I'm physically safe, but could you call or stay on text with me for a few minutes?",
+    text: "I'm having a panic wave right now and I don't feel able to judge how I am. Could you call or stay on text with me for a few minutes? If I stop replying or say I have chest pain, trouble breathing, or feel faint, please call 999.",
     textBn:
-      'আমার এখন প্যানিকের ঢেউ চলছে। শারীরিকভাবে আমি নিরাপদ আছি, তবে আপনি কি কল করতে বা কয়েক মিনিট মেসেজে আমার সঙ্গে থাকতে পারবেন?',
+      'আমার এখন প্যানিকের ঢেউ চলছে, আর নিজের অবস্থা বিচার করার মতো অবস্থায় আমি নেই। আপনি কি কল করতে বা কয়েক মিনিট মেসেজে আমার সঙ্গে থাকতে পারবেন? আমি উত্তর দেওয়া বন্ধ করলে, বা বুকে ব্যথা, শ্বাসকষ্ট বা অজ্ঞান লাগার কথা বললে, দয়া করে 999-এ কল করুন।',
   },
   {
     id: 'anxiety',
@@ -74,7 +75,9 @@ export function supportMessageSubject(
   label: string,
   lang: 'en' | 'bn',
 ): string {
-  return lang === 'bn' ? `সহায়তার খোঁজ: ${label}` : `Support check-in: ${label}`;
+  return lang === 'bn'
+    ? `দয়া করে এখনই আমার খোঁজ নিন: ${label}`
+    : `Please check on me now: ${label}`;
 }
 
 /** Display text for a template (Bangla only when a textBn exists). */
@@ -176,6 +179,9 @@ function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 let keyPromise: Promise<CryptoKey> | null = null;
+registerEncryptionKeyReset(KEY_ID, () => {
+  keyPromise = null;
+});
 
 function getEncryptionKey(): Promise<CryptoKey> {
   if (!keyPromise) {

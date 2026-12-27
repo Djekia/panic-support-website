@@ -35,7 +35,7 @@ export default function OfflineNotice() {
         type="button"
         aria-label={t('offline.dismiss')}
         onClick={() => setDismissed(true)}
-        className="min-h-10 shrink-0 px-2 text-mist-500 hover:text-mist-100"
+        className="min-h-11 min-w-11 shrink-0 px-2 text-mist-500 hover:text-mist-100"
       >
         ×
       </button>

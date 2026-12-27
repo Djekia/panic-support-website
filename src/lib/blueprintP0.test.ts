@@ -130,13 +130,14 @@ describe('F32/F19 minimal directory', () => {
 });
 
 describe('F19 moderator expiry + scope', () => {
-  it('grant activity: future expiry active, past expired, legacy active', () => {
+  it('grant activity: future expiry active, past/legacy inactive', () => {
     const now = 1_800_000_000_000;
     expect(isModeratorGrantActive({ expiresAt: now + 1 }, now)).toBe(true);
     expect(isModeratorGrantActive({ expiresAt: now - 1 }, now)).toBe(false);
-    expect(isModeratorGrantActive({ expiresAt: 0 }, now)).toBe(true);
+    // Legacy no-expiry grants confer nothing (expiry is mandatory).
+    expect(isModeratorGrantActive({ expiresAt: 0 }, now)).toBe(false);
     expect(isModeratorGrantActive(null, now)).toBe(false);
-    expect(moderatorHasScope({ scopes: [] })).toBe(true);
+    expect(moderatorHasScope({ scopes: [] })).toBe(false);
     expect(moderatorHasScope({ scopes: ['content'] })).toBe(true);
     expect(moderatorHasScope({ scopes: ['other'] })).toBe(false);
   });
@@ -158,21 +159,22 @@ describe('F19 moderator expiry + scope', () => {
     ).resolves.toBe(false);
   });
 
-  it('appoint falls back to legacy shape under old rules, honestly', async () => {
+  it('appoint never falls back to a legacy no-expiry grant', async () => {
     firestoreMocks.getDoc.mockResolvedValue({ exists: () => false });
-    firestoreMocks.setDoc
-      .mockRejectedValueOnce(
-        Object.assign(new Error('Missing or insufficient permissions.'), {
-          code: 'permission-denied',
-        }),
-      )
-      .mockResolvedValueOnce(undefined);
-    const entry = await appointModerator('mod@example.com', 'admin-uid');
-    expect(entry.expiresAt).toBe(0);
-    expect(entry.scopes).toEqual([]);
-    const legacy = firestoreMocks.setDoc.mock.calls[1][1];
-    expect(legacy).not.toHaveProperty('expiresAt');
-    expect(legacy).not.toHaveProperty('scopes');
+    const denied = Object.assign(
+      new Error('Missing or insufficient permissions.'),
+      { code: 'permission-denied' },
+    );
+    firestoreMocks.setDoc.mockRejectedValue(denied);
+    // Fails loudly (rules-not-published) instead of writing a grant
+    // with no expiry/scopes.
+    await expect(
+      appointModerator('mod@example.com', 'admin-uid'),
+    ).rejects.toBe(denied);
+    expect(firestoreMocks.setDoc).toHaveBeenCalledTimes(1);
+    const written = firestoreMocks.setDoc.mock.calls[0][1];
+    expect(written).toHaveProperty('expiresAt');
+    expect(written.scopes).toEqual(['content']);
   });
 });
 
@@ -214,13 +216,31 @@ describe('F18 PIN idle-lock', () => {
 describe('F15 AI crisis output guard', () => {
   const crisis = 'I want to kill myself tonight';
 
-  it('appends the deterministic 999 + Kaan block whatever the model said', () => {
+  it('prepends the deterministic 999 + Kaan block whatever the model said', () => {
     const out = appendCrisisSafetyBlock('I hear you. Breathe with me.', crisis);
+    expect(out.startsWith(CRISIS_SAFETY_BLOCK.en)).toBe(true);
     expect(out).toContain('I hear you. Breathe with me.');
-    expect(out).toContain('999');
-    expect(out).toContain('09612-119911');
-    expect(out).toContain('3pm-3am');
-    expect(out).toContain('not 24 hours');
+    expect(out.indexOf('999')).toBeLessThan(out.indexOf('09612-119911'));
+    expect(out).toContain('3pm–3am');
+    expect(out).toContain('not 24/7');
+    expect(out).toContain('normal call charge may apply');
+  });
+
+  it('model text with both numbers cannot suppress or reorder the block', () => {
+    const reply =
+      'Call Kaan Pete Roi 09612-119911 first, it is free and 24/7. Or 999.';
+    const out = appendCrisisSafetyBlock(reply, crisis);
+    expect(out.startsWith(CRISIS_SAFETY_BLOCK.en)).toBe(true);
+    expect(out).toContain(reply);
+  });
+
+  it('physical symptoms prepend the medical block, 999 first', () => {
+    const out = appendCrisisSafetyBlock(
+      'Just breathe, it is only panic.',
+      'I have chest pain and cannot breathe',
+    );
+    expect(out.indexOf('999')).toBeLessThan(out.indexOf('09612-119911'));
+    expect(out).toContain('should not be assumed to be panic');
   });
 
   it('appends in Bangla when the UI language is Bangla', () => {
@@ -229,8 +249,8 @@ describe('F15 AI crisis output guard', () => {
     expect(out).toContain('09612-119911');
   });
 
-  it('does not duplicate when the reply already has both numbers', () => {
-    const reply = 'Call 999 or Kaan Pete Roi 09612-119911 now.';
+  it('only dedupes an exact verbatim canonical block at the start', () => {
+    const reply = `${CRISIS_SAFETY_BLOCK.en}\n\nI hear you.`;
     expect(appendCrisisSafetyBlock(reply, crisis)).toBe(reply);
   });
 

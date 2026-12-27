@@ -28,6 +28,7 @@
  * state lands so mounted screens re-render with the real contacts.
  */
 import { PREDEFINED_HELPLINES, type Helpline } from '../data/helplines';
+import { registerEncryptionKeyReset } from './encryptionKeys';
 
 /** Days after which a verified helpline listing is labelled possibly stale. */
 export const HELPLINE_STALE_AFTER_DAYS = 180;
@@ -342,6 +343,9 @@ function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 let keyPromise: Promise<CryptoKey> | null = null;
+registerEncryptionKeyReset(KEY_ID, () => {
+  keyPromise = null;
+});
 
 function getEncryptionKey(): Promise<CryptoKey> {
   if (!keyPromise) {
@@ -394,7 +398,9 @@ async function encryptState(state: EmergencyContactsState): Promise<string> {
   });
 }
 
-export async function decryptState(raw: string): Promise<EmergencyContactsState> {
+export async function decryptState(
+  raw: string,
+): Promise<EmergencyContactsState> {
   const parsed = JSON.parse(raw) as { v?: number; iv?: string; data?: string };
   if (parsed.v !== 1 || !parsed.iv || !parsed.data) {
     throw new Error('unrecognised emergency-contacts cache format');

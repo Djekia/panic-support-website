@@ -61,7 +61,7 @@ const copy = {
       'So I built the thing I needed in those moments: a place to track each attack, to feel less alone, to keep my brain busy with small games, to write down what I was thinking and feeling, and to see how long recovery actually takes. That place became this app.',
     ],
     whyTitle: 'Why I built this',
-    why: 'Because in the middle of a panic attack, you do not need a lecture. You need one calm screen, one breathing rhythm, one reminder that this wave will pass, and proof, from your own history, that it has passed before.',
+    why: 'Because in the middle of a panic attack, you do not need a lecture. You need one calm screen, one breathing rhythm, one reminder that panic waves usually peak and ease, and proof, from your own history, that you have come through them before.',
     featuresTitle: 'What is inside',
     features: [
       ['Panic Mode', 'One tap to grounding, breathing, and reassurance, even as a guest, no account needed.'],
@@ -71,7 +71,7 @@ const copy = {
       ['Calm games', 'Small games to keep a racing brain gently busy.'],
       ['Bangla & English', 'The whole core experience in both languages.'],
       ['Faith corner', 'Optional Islam, Hindu, Christian, or secular reflection — only the path you choose yourself, nothing pre-selected.'],
-      ['Private by design', 'PIN lock, verified accounts, and your data stays yours.'],
+      ['Private by design', 'PIN lock and verified accounts. When you sign in, your name, email, provider and join date go to a member directory only the app owner can see — never moderators, never your private entries. Synced data is rule-protected and encrypted in transit/at rest by Firebase, but not end-to-end encrypted: the project owner with Firebase console access could technically access it, and does not.'],
     ],
     missionTitle: 'Our mission',
     mission: 'Nobody should face a panic attack feeling completely alone.',
@@ -98,7 +98,7 @@ const copy = {
     supportShare: 'Share the app',
     cta: 'Open your calm space',
     disclaimer:
-      'Panic Support is a self-help companion, not medical advice and not a substitute for professional care. If you feel unsafe or have chest pain, call 999 first (free, 24/7) or seek urgent medical help. Kaan Pete Roi 09612-119911 is open daily 3pm–3am (not 24/7).',
+      'Panic Support is a self-help companion, not medical advice and not a substitute for professional care. If you feel unsafe or have chest pain, call 999 first (free, 24/7) or seek urgent medical help. Kaan Pete Roi 09612-119911 is open daily 3pm–3am (not 24/7; a normal call charge may apply).',
   },
   bn: {
     back: 'অ্যাপে ফিরে যান',
@@ -115,7 +115,7 @@ const copy = {
       'তাই আমি বানালাম সেই জিনিসটা, যা ওই মুহূর্তগুলোতে আমার দরকার ছিল: প্রতিটা অ্যাটাক ট্র্যাক করার জায়গা, একা না লাগার অনুভূতি, ছোট গেমে মস্তিষ্ক ব্যস্ত রাখা, কী ভাবছিলাম আর কী অনুভব করছিলাম তা লিখে রাখা, আর সুস্থ হতে আসলে কতক্ষণ লাগে তা দেখা। সেই জায়গাটাই এই অ্যাপ।',
     ],
     whyTitle: 'কেন বানালাম',
-    why: 'কারণ প্যানিক অ্যাটাকের মাঝখানে লেকচার দরকার হয় না। দরকার একটা শান্ত স্ক্রিন, একটা শ্বাসের ছন্দ, একটা মনে করিয়ে দেওয়া যে এই ঢেউটা কেটে যাবে, আর নিজের ইতিহাস থেকে প্রমাণ, আগেও কেটে গেছে।',
+    why: 'কারণ প্যানিক অ্যাটাকের মাঝখানে লেকচার দরকার হয় না। দরকার একটা শান্ত স্ক্রিন, একটা শ্বাসের ছন্দ, একটা মনে করিয়ে দেওয়া যে প্যানিকের ঢেউ সাধারণত চূড়ায় উঠে কমে, আর নিজের ইতিহাস থেকে প্রমাণ, আগেও আপনি এগুলো পেরিয়ে এসেছেন।',
     featuresTitle: 'ভেতরে যা আছে',
     features: [
       ['Panic Mode', 'এক ট্যাপে গ্রাউন্ডিং, শ্বাস আর আশ্বাস, গেস্ট হিসেবেও, অ্যাকাউন্ট ছাড়াই।'],
@@ -125,7 +125,7 @@ const copy = {
       ['শান্ত গেম', 'দৌড়ানো মস্তিষ্ককে আলতো ব্যস্ত রাখার ছোট গেম।'],
       ['বাংলা ও ইংরেজি', 'পুরো মূল অভিজ্ঞতা দুই ভাষাতেই।'],
       ['বিশ্বাসের কোণ', 'ঐচ্ছিক ইসলাম, হিন্দু, খ্রিস্টীয় বা ধর্মনিরপেক্ষ ভাবনা — শুধু আপনার নিজের বেছে নেওয়া পথ, কিছুই আগে থেকে বেছে দেওয়া নয়।'],
-      ['ডিজাইনেই প্রাইভেট', 'PIN লক, যাচাই করা অ্যাকাউন্ট, আর আপনার ডেটা আপনারই।'],
+      ['ডিজাইনেই প্রাইভেট', 'PIN লক ও যাচাই করা অ্যাকাউন্ট। সাইন ইন করলে আপনার নাম, ইমেইল, প্রোভাইডার ও যোগ দেওয়ার তারিখ একটি মেম্বার ডিরেক্টরিতে যায়, যা শুধু অ্যাপের মালিক দেখতে পারেন — মডারেটররা কখনো নয়, আপনার প্রাইভেট লেখা কখনোই নয়। সিঙ্ক করা ডেটা Firebase-এর নিয়মে সুরক্ষিত ও যাতায়াত/সংরক্ষণে এনক্রিপ্টেড, কিন্তু এন্ড-টু-এন্ড এনক্রিপ্টেড নয়: Firebase কনসোলে প্রবেশাধিকার থাকা প্রজেক্ট মালিক কারিগরিভাবে এটি দেখতে পারতেন, কিন্তু দেখেন না।'],
     ],
     missionTitle: 'আমাদের মিশন',
     mission: 'কেউ যেন সম্পূর্ণ একা অনুভব করে প্যানিক অ্যাটাকের মুখোমুখি না হয়।',
@@ -152,7 +152,7 @@ const copy = {
     supportShare: 'অ্যাপটি শেয়ার করুন',
     cta: 'আপনার শান্ত জায়গা খুলুন',
     disclaimer:
-      'Panic Support একটি সেলফ-হেল্প সঙ্গী, চিকিৎসা পরামর্শ নয় এবং পেশাদার চিকিৎসার বিকল্প নয়। অনিরাপদ বোধ করলে বা বুকে ব্যথা হলে প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা) বা জরুরি চিকিৎসা নিন। কান পেতে রই 09612-119911 প্রতিদিন বিকেল ৩টা–রাত ৩টা খোলা (২৪ ঘণ্টা নয়)।',
+      'Panic Support একটি সেলফ-হেল্প সঙ্গী, চিকিৎসা পরামর্শ নয় এবং পেশাদার চিকিৎসার বিকল্প নয়। অনিরাপদ বোধ করলে বা বুকে ব্যথা হলে প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা) বা জরুরি চিকিৎসা নিন। কান পেতে রই 09612-119911 প্রতিদিন বিকেল ৩টা–রাত ৩টা খোলা (২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)।',
   },
 } as const;
 
@@ -286,7 +286,7 @@ export default function AboutPage({ onExit }: { onExit: () => void }) {
           {c.features.map(([title, body], i) => (
             <Reveal key={title} delay={(i % 2) * 80}>
               <div className="border-night-700/70 bg-night-900/75 hover:border-glow-400/40 h-full rounded-3xl border p-6 transition duration-300 hover:-translate-y-1">
-                <p aria-hidden="true" className="text-glow-400 font-display text-sm font-semibold">0{i + 1}</p>
+                <p aria-hidden="true" className="text-glow-300 font-display text-sm font-semibold">0{i + 1}</p>
                 <h3 className="text-mist-50 mt-2 text-lg font-semibold">{title}</h3>
                 <p className="text-mist-300 mt-1.5 text-sm leading-relaxed">{body}</p>
               </div>

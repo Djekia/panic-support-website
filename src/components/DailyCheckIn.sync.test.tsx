@@ -137,7 +137,10 @@ describe('DailyCheckIn canonical sync', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save check-in/ }));
     expect(await screen.findByRole('status')).toHaveTextContent(/Saved/);
 
-    const calls = vi.mocked(setUserDoc).mock.calls;
+    const calls = [
+      ...vi.mocked(setUserDoc).mock.calls,
+      ...vi.mocked(replaceUserDoc).mock.calls,
+    ];
     const byCollection = (name: string) => calls.filter((c) => c[1] === name);
     // Check-in itself is a replace write (removed fields must not linger).
     expect(

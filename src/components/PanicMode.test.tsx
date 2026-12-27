@@ -65,7 +65,7 @@ describe('PanicMode dialog + grounding styles', () => {
       'tel:999',
     );
     const kaan = screen.getByRole('link', {
-      name: /Kaan Pete Roi 09612-119911 \(daily 3pm–3am\)/,
+      name: /Kaan Pete Roi 09612-119911 \(daily 3pm–3am, not 24\/7; normal call charge may apply\)/,
     });
     expect(kaan).toHaveAttribute('href', 'tel:09612119911');
     expect(screen.getByText(/Or reach a trusted person below/)).toBeInTheDocument();

@@ -11,9 +11,21 @@ import {
   type ChatProvider,
   type KeylessModelOption,
 } from './chatProvider';
-import { isCrisisMessage } from './crisisDetection';
+import {
+  CRISIS_SAFETY_BLOCK,
+  isCrisisFollowUp,
+  isCrisisMessage,
+  isPhysicalSymptomMessage,
+  safetyBlocksFor,
+  safetyNeedFor,
+} from './crisisDetection';
 
-export { isCrisisMessage };
+export {
+  CRISIS_SAFETY_BLOCK,
+  isCrisisFollowUp,
+  isCrisisMessage,
+  isPhysicalSymptomMessage,
+};
 
 /**
  * Version of the chat system prompt + safety suffixes below. Bump on
@@ -21,7 +33,7 @@ export { isCrisisMessage };
  * traced to the exact prompt that produced them. Sent as a trailing
  * marker on the system message (models ignore it; logs keep it).
  */
-export const CHAT_PROMPT_VERSION = '2026-12-27.1';
+export const CHAT_PROMPT_VERSION = '2026-12-27.2';
 
 export interface ChatApiMessage {
   role: 'system' | 'user' | 'assistant';
@@ -45,15 +57,15 @@ Voice mode: the reply will be read aloud. Answer in at most 2-3 short, warm sent
  * and Kaan Pete Roi with its real hours, instead of a generic
  * "local helpline" line the model might fill with invented numbers.
  */
-export const BASE_SYSTEM_PROMPT = `You are a supportive CBT (cognitive behavioral therapy) reflection companion inside a personal support app for panic disorder, anxiety, and depression. Your role:
+export const BASE_SYSTEM_PROMPT = `You are a supportive reflection companion inside a personal self-help app. You are not a therapist and this is not treatment. Your role:
 
 - Be warm, calm, concise, and practical. Ask at most one gentle question at a time. Never lecture or overwhelm someone who is panicking or exhausted.
-- For panic/anxiety: help examine automatic predictions ("what-if" thoughts), remind them that physical adrenaline waves peak and pass, and offer grounding (4-6 slow breathing, 5-4-3-2-1 senses, shoulder drop).
+- For panic/anxiety: help examine automatic predictions ("what-if" thoughts) and offer grounding (4-6 slow breathing, 5-4-3-2-1 senses, shoulder drop). Never reassure the user that symptoms are harmless, 'just panic', 'not fatal', 'not a heart attack', or that they are safe; panic waves usually ease, but you cannot judge physical symptoms — worrying, new, severe, or different symptoms mean call 999 first or seek urgent care.
 - For depression/low mood/exhaustion: normalize low energy without guilt, validate heaviness, and help shrink goals into one tiny, achievable 2-minute step.
 - NEVER diagnose any condition, never give medical advice, never comment on medication, and never claim to know what a physical symptom means.
 - NEVER generate, quote, paraphrase, complete, or attribute scripture or religious texts from any tradition (Qur'an, Bible, Gita, hadith, duas, hymns, mantras). Never assume or infer the user's religion, and never redirect them to a particular tradition's texts. If asked for religious content, gently explain that you cannot provide religious quotations and suggest the app's Faith Corner, where they can self-select Islam, Hinduism, Christianity, or secular/agnostic reflection — or skip it entirely.
 - If the user describes a crisis, self-harm, urges to harm themselves or others, or worrying physical symptoms, respond with care and urge them to call 999 first (Bangladesh national emergency number, free and 24/7), then Kaan Pete Roi 09612-119911 (daily 3pm-3am, not 24/7 and not free — a normal call charge may apply), a trusted person nearby, or go to the nearest hospital emergency department. Never invent other helpline numbers, and never describe Kaan Pete Roi as free or 24/7.
-- Encourage professional care as a complement to self-help, never as a replacement.
+- Encourage professional care; self-help in this app does not replace it.
 - Avoid feeding reassurance-seeking loops; help build tolerance of uncertainty and valued action.`;
 
 /**
@@ -66,37 +78,98 @@ export const CRISIS_PROMPT_SUFFIX = `
 Crisis safety: the person may be describing a crisis or urges to harm themselves. Respond with care, do not shorten the safety guidance, and urge them to call 999 first (Bangladesh national emergency number, free and 24/7), then Kaan Pete Roi 09612-119911 (daily 3pm-3am, not 24/7 and not free — a normal call charge may apply), then to contact a trusted person nearby or go to the nearest hospital emergency department. Stay with them in the conversation and ask whether someone is with them right now.`;
 
 /**
- * Deterministic crisis block appended by the app itself — never left
- * to the model (blueprint F15 client hardening; no server/Blaze).
- * Numbers/hours match the verified helpline directory
- * (src/data/helplines.ts, verified 2026-12-26): 999 free 24/7;
- * Kaan Pete Roi 09612-119911 daily 3pm-3am, NOT 24/7.
+ * Deterministic safety blocks prepended by the app itself — never left
+ * to the model (safety audit P0-1/P0-2). Canonical copy lives in
+ * crisisDetection.ts: 999 first; Kaan Pete Roi 09612-119911 daily
+ * 3pm-3am (বিকেল ৩টা), not 24/7, not free (normal call charge may
+ * apply). Model text containing both numbers — in any order, with any
+ * wrong hours or false reassurance — can no longer suppress the block:
+ * it is always prepended on a crisis/physical/follow-up turn. The only
+ * dedupe is an exact verbatim block already at the very start.
  */
-export const CRISIS_SAFETY_BLOCK = {
-  en: 'If you might act on these urges or feel unsafe right now: call 999 first (Bangladesh national emergency, free, 24/7), or Kaan Pete Roi at 09612-119911 (daily 3pm-3am, not 24 hours). Please also tell a trusted person near you, or go to the nearest hospital emergency department. You do not have to face this alone.',
-  bn: 'এই তাড়নায় কিছু করে ফেলতে পারেন মনে হলে বা এখন অনিরাপদ বোধ করলে: প্রথমে 999-এ কল করুন (বাংলাদেশের জাতীয় জরুরি সেবা, ফ্রি, ২৪/৭), অথবা কান পেতে রই 09612-119911 (প্রতিদিন দুপুর ৩টা-রাত ৩টা, ২৪ ঘণ্টা নয়)। কাছের বিশ্বস্ত কাউকে জানান, অথবা নিকটস্থ হাসপাতালের জরুরি বিভাগে যান। আপনাকে একা এটি সামলাতে হবে না।',
-} as const;
+export function prependSafetyBlocks(
+  reply: string,
+  userText: string,
+  language: 'en' | 'bn' = 'en',
+  previousUserText?: string | null,
+): string {
+  const blocks = safetyBlocksFor(userText, language, previousUserText);
+  if (blocks.length === 0) return reply;
+  let rest = reply.trim();
+  // Drop exact verbatim copies of our own blocks at the start so a
+  // regenerate/retry does not stack duplicates; anything else the
+  // model wrote stays, after the canonical blocks.
+  let stripped = true;
+  while (stripped) {
+    stripped = false;
+    for (const block of blocks) {
+      if (rest.startsWith(block)) {
+        rest = rest.slice(block.length).trim();
+        stripped = true;
+      }
+    }
+  }
+  const head = blocks.join('\n\n');
+  return rest ? `${head}\n\n${rest}` : head;
+}
 
-/**
- * Output guard for crisis-adjacent turns: whatever the model (or the
- * offline guide) replied, the saved/shown reply ends with the
- * deterministic 999 + Kaan Pete Roi block unless it already contains
- * both numbers. Non-crisis replies pass through untouched, and model
- * text is never removed or rewritten — only appended to.
- */
+/** Legacy name kept for existing callers; behaviour is now prepend. */
 export function appendCrisisSafetyBlock(
   reply: string,
   userText: string,
   language: 'en' | 'bn' = 'en',
+  previousUserText?: string | null,
 ): string {
-  if (!isCrisisMessage(userText)) return reply;
-  const digits = reply.replace(/\D/g, '');
-  if (digits.includes('999') && digits.includes('09612119911')) {
-    return reply;
-  }
-  const block = CRISIS_SAFETY_BLOCK[language] ?? CRISIS_SAFETY_BLOCK.en;
-  const trimmed = reply.trim();
-  return trimmed ? `${trimmed}\n\n${block}` : block;
+  return prependSafetyBlocks(reply, userText, language, previousUserText);
+}
+
+/**
+ * Reply language follows the UI language, whatever language the user
+ * writes in, so the spoken voice always matches the reply text
+ * (safety audit P1-5). Crisis numbers/names stay as given.
+ */
+export function replyLanguagePrompt(language: 'en' | 'bn'): string {
+  return language === 'bn'
+    ? '\n\nAlways reply in Bangla (Bengali script), whatever language the user writes in, except that crisis numbers and names stay as given.'
+    : '\n\nAlways reply in English, whatever language the user writes in, except that crisis numbers and names stay as given.';
+}
+
+/**
+ * Shown instead of raw streamed model text on a crisis/physical turn
+ * (P1-2): canonical block first, then a "reply is coming" line. The
+ * unguarded stream is never rendered for these turns.
+ */
+export function safetyStreamingPlaceholder(
+  userText: string,
+  language: 'en' | 'bn' = 'en',
+  previousUserText?: string | null,
+): string {
+  const blocks = safetyBlocksFor(userText, language, previousUserText);
+  if (blocks.length === 0) return '';
+  const coming =
+    language === 'bn'
+      ? 'আমি আছি। দয়া করে আগে ওপরের নিরাপত্তা তথ্যটি পড়ুন — বিস্তারিত উত্তর আসছে।'
+      : "I'm here. Please read the safety information above first — a fuller reply is on its way.";
+  return `${blocks.join('\n\n')}\n\n${coming}`;
+}
+
+/**
+ * Guidance that must accompany any error surface for a crisis/physical
+ * send (P1-3), so a failed request never leaves the person with only
+ * an error message.
+ */
+export function safetyErrorGuidance(
+  userText: string,
+  language: 'en' | 'bn' = 'en',
+  previousUserText?: string | null,
+): string {
+  const blocks = safetyBlocksFor(userText, language, previousUserText);
+  if (blocks.length === 0) return '';
+  const prefix =
+    language === 'bn'
+      ? 'আপনার বার্তা পাঠানো যায়নি, তবে চ্যাটের জন্য অপেক্ষা করবেন না:'
+      : "Your message could not be sent, but please don't wait for the chat:";
+  return `${prefix}\n\n${blocks.join('\n\n')}`;
 }
 
 /**
@@ -108,8 +181,10 @@ export function appendCrisisSafetyBlock(
 export function getReplyLimits(
   voiceMode: boolean,
   userText: string,
+  previousUserText?: string | null,
 ): { promptSuffix: string; maxTokens: number } {
-  if (isCrisisMessage(userText)) {
+  const need = safetyNeedFor(userText, previousUserText);
+  if (need.crisis || need.physical) {
     return {
       promptSuffix: CRISIS_PROMPT_SUFFIX,
       maxTokens: DEFAULT_MAX_TOKENS,

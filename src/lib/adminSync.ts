@@ -22,6 +22,7 @@ import {
   getDocs,
   orderBy,
   query,
+  where,
   setDoc,
 } from 'firebase/firestore';
 import { db } from './firestore';
@@ -149,6 +150,10 @@ export interface SiteContentDraft {
   title: string;
   subtitle?: string;
   body: string;
+  titleBn?: string;
+  subtitleBn?: string;
+  bodyBn?: string;
+  faithPath?: SiteContentItem['faithPath'] | '';
   reference?: string;
   sourceUrl?: string;
   published: boolean;
@@ -158,7 +163,11 @@ export interface SiteContentDraft {
 export async function listSiteContent(
   publishedOnly = false,
 ): Promise<SiteContentItem[]> {
-  const snap = await getDocs(collection(db, 'siteContent'));
+  const snap = await getDocs(
+    publishedOnly
+      ? query(collection(db, 'siteContent'), where('published', '==', true))
+      : collection(db, 'siteContent'),
+  );
   const items = snap.docs.map((d) => {
     const raw = d.data() as Omit<SiteContentItem, 'id'>;
     return {
@@ -167,6 +176,10 @@ export async function listSiteContent(
       title: raw.title,
       subtitle: raw.subtitle ?? '',
       body: raw.body,
+      titleBn: raw.titleBn ?? '',
+      subtitleBn: raw.subtitleBn ?? '',
+      bodyBn: raw.bodyBn ?? '',
+      faithPath: raw.faithPath,
       reference: raw.reference ?? '',
       sourceUrl: raw.sourceUrl ?? '',
       published: Boolean(raw.published),
@@ -198,7 +211,7 @@ export async function saveSiteContentItem(
   const id =
     draft.id ||
     `${draft.section}-${now}-${Math.random().toString(36).slice(2, 6)}`;
-  const payload = {
+  const payload: Record<string, unknown> = {
     section: draft.section,
     title,
     subtitle: (draft.subtitle ?? '').trim().slice(0, 200),
@@ -210,9 +223,19 @@ export async function saveSiteContentItem(
     updatedAt: now,
     updatedBy: adminUid,
   };
+  // Optional BN/faith fields are only sent when set, so ordinary saves
+  // still pass Firestore rules that predate them. Saving BN text or a
+  // faith path needs the updated firestore.rules published.
+  const titleBn = (draft.titleBn ?? '').trim().slice(0, 160);
+  const subtitleBn = (draft.subtitleBn ?? '').trim().slice(0, 200);
+  const bodyBn = (draft.bodyBn ?? '').trim().slice(0, 5000);
+  if (titleBn) payload.titleBn = titleBn;
+  if (subtitleBn) payload.subtitleBn = subtitleBn;
+  if (bodyBn) payload.bodyBn = bodyBn;
+  if (draft.faithPath) payload.faithPath = draft.faithPath;
 
   await setDoc(doc(db, 'siteContent', id), payload);
-  return { id, ...payload };
+  return { id, ...payload } as SiteContentItem;
 }
 
 export async function deleteSiteContentItem(id: string): Promise<void> {
@@ -319,24 +342,15 @@ export async function appointModerator(
     scopes,
   };
   // expiresAt is stored as a Timestamp so firestore.rules can compare
-  // it with request.time; the returned entry keeps epoch ms.
-  try {
-    await setDoc(ref, {
-      ...entry,
-      expiresAt: Timestamp.fromMillis(entry.expiresAt),
-    });
-    return entry;
-  } catch (err) {
-    // Previously published rules reject the new expiresAt/scopes keys.
-    // Fall back to the legacy shape so appointing still works before
-    // Abid publishes the new rules, and report expiresAt 0 honestly
-    // (no expiry stored) instead of claiming one that is not saved.
-    if (!isRulesPermissionError(err)) throw err;
-    const { expiresAt: _droppedExpiry, scopes: _droppedScopes, ...legacy } =
-      entry;
-    await setDoc(ref, legacy);
-    return { ...entry, expiresAt: 0, scopes: [] };
-  }
+  // it with request.time; the returned entry keeps epoch ms. No legacy
+  // no-expiry fallback: if the published rules reject this shape, the
+  // appointment fails loudly (rules-not-published banner) instead of
+  // silently creating a grant that never expires.
+  await setDoc(ref, {
+    ...entry,
+    expiresAt: Timestamp.fromMillis(entry.expiresAt),
+  });
+  return entry;
 }
 
 /** Remove a moderator by email (case/whitespace-insensitive). Admin-only. */

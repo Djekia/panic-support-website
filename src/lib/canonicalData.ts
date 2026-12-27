@@ -99,11 +99,6 @@ export function episodeLocalDate(e: CanonicalEpisode): string {
   return at && at > 0 ? localDateKey(new Date(at)) : '';
 }
 
-export const isCheckinLinked = (e: EpisodeWithId, date?: string): boolean =>
-  e.id === checkinEpisodeId(date ?? e.linkedCheckinDate ?? '') ||
-  (date !== undefined && e.linkedCheckinDate === date) ||
-  (date === undefined && Boolean(e.linkedCheckinDate));
-
 /**
  * De-duplicate an episode list for counting/display: same document id
  * once, and a check-in-linked episode plus the deterministic
@@ -215,7 +210,14 @@ export const clampIntensity = (v: number): number =>
  * - 'none': nothing to do.
  */
 export type EpisodeSyncAction =
-  | { kind: 'upsert'; id: string; episode: CanonicalEpisode }
+  | {
+      kind: 'upsert';
+      id: string;
+      episode: CanonicalEpisode;
+      /** Deterministic checkin_{date} duplicate replaced by linking
+       *  the manual record instead (P1-1 double-count). */
+      alsoDelete?: string[];
+    }
   | {
       kind: 'delete';
       id: string;
@@ -246,6 +248,32 @@ export function planEpisodeSync(
   const linked = linkedEpisodeForDate(episodes, checkin.date);
   if (checkin?.panic?.hadEpisode) {
     if (linked) {
+      // Check-in created checkin_{date} first and the same attack was
+      // then logged in the tracker as an unlinked manual episode:
+      // link the manual record (richer detail) and delete the
+      // deterministic duplicate, or every surface counts 2 (P1-1).
+      if (
+        linked.id === checkinEpisodeId(checkin.date) ||
+        linked.source === 'checkin'
+      ) {
+        const manual = dedupeEpisodes(episodes)
+          .filter(
+            (e) =>
+              e.id !== linked.id &&
+              isPanicEpisode(e) &&
+              episodeLocalDate(e) === checkin.date &&
+              !e.linkedCheckinDate,
+          )
+          .sort((a, b) => stampOf(a) - stampOf(b))[0];
+        if (manual) {
+          return {
+            kind: 'upsert',
+            id: manual.id,
+            episode: episodeFromCheckin(checkin, now, manual),
+            alsoDelete: [linked.id],
+          };
+        }
+      }
       return {
         kind: 'upsert',
         id: linked.id,
@@ -721,6 +749,8 @@ export function planMigration(input: {
   deletedCheckinDates?: Record<string, number>;
   /** episode id → deletedAt; a deleted check-in episode is not recreated. */
   deletedEpisodeIds?: Record<string, number>;
+  /** Delete-all generation: pre-wipe check-ins never migrate back. */
+  wipedAt?: number;
   now: number;
 }): MigrationWrite[] {
   const { now } = input;
@@ -743,13 +773,47 @@ export function planMigration(input: {
   )) {
     const tombstone = deleted[checkin.date] ?? 0;
     if (tombstone > (checkin.updatedAt ?? 0)) continue;
+    if (
+      (input.wipedAt ?? 0) > 0 &&
+      (checkin.updatedAt ?? 0) <= (input.wipedAt ?? 0)
+    )
+      continue;
 
     const episodeTombstone =
       input.deletedEpisodeIds?.[checkinEpisodeId(checkin.date)] ?? 0;
+    const linked = linkedEpisodeForDate(workingEpisodes, checkin.date);
     if (
       checkin.panic?.hadEpisode &&
+      linked &&
+      !isPanicEpisode(linked) &&
+      stampOf(linked) >= (checkin.updatedAt ?? 0)
+    ) {
+      // Linked episode reclassified to not-panic in the tracker: the
+      // stored check-in must stop claiming a panic too (P1-3).
+      writes.push({
+        collection: 'dailyCheckins',
+        id: checkin.date,
+        data: {
+          panic: {
+            hadEpisode: false,
+            caffeine: '',
+            place: '',
+            sensation: '',
+            fearedThought: '',
+            beliefPeak: null,
+            beliefAfter: null,
+            avoidance: '',
+            whatHelped: '',
+            intensity: null,
+            minutesToNormal: null,
+          },
+          updatedAt: stampOf(linked),
+        },
+      });
+    } else if (
+      checkin.panic?.hadEpisode &&
       episodeTombstone <= (checkin.updatedAt ?? 0) &&
-      !linkedEpisodeForDate(workingEpisodes, checkin.date)
+      !linked
     ) {
       const action = planEpisodeSync(checkin, workingEpisodes, now);
       if (action.kind === 'upsert') {
@@ -785,20 +849,18 @@ export function planMigration(input: {
         (checkin.sleepQuality && sleep.quality !== checkin.sleepQuality))
     ) {
       if ((checkin.updatedAt ?? 0) >= stamp(sleep)) {
-        if (
-          sleep.id !== sleepLogId(checkin.date) ||
-          sleep.source !== 'checkin'
-        ) {
-          writes.push({
-            collection: 'sleepLogs',
-            id: sleepLogId(checkin.date),
-            data: sleepDocFromCheckin(
-              checkin,
-              checkin.updatedAt || now,
-              sleep,
-            ) as unknown as Record<string, unknown>,
-          });
-        }
+        // Even when the canonical doc already is sleep_{date}: a
+        // failed/dead-lettered sleep op or an old import can leave
+        // it stale against a newer check-in (P1-3).
+        writes.push({
+          collection: 'sleepLogs',
+          id: sleepLogId(checkin.date),
+          data: sleepDocFromCheckin(
+            checkin,
+            checkin.updatedAt || now,
+            sleep,
+          ) as unknown as Record<string, unknown>,
+        });
       } else {
         writes.push({
           collection: 'dailyCheckins',
@@ -825,8 +887,7 @@ export function planMigration(input: {
         }
       } else if (
         moodScoreOf(mood) !== checkin.mood &&
-        (checkin.updatedAt ?? 0) >= stamp(mood) &&
-        mood.id !== moodLogId(checkin.date)
+        (checkin.updatedAt ?? 0) >= stamp(mood)
       ) {
         const doc = moodDocFromCheckin(checkin, checkin.updatedAt || now, mood);
         if (doc) {

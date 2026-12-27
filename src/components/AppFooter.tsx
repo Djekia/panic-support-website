@@ -7,7 +7,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 export default function AppFooter({ className = '' }: { className?: string }) {
   const { t, tr } = useLanguage();
   const linkClass =
-    'text-mist-500 hover:text-glow-300 text-center text-[13px] font-medium leading-snug underline-offset-4 transition hover:underline sm:text-sm';
+    'inline-flex min-h-11 items-center px-2 text-mist-500 hover:text-glow-300 text-center text-[13px] font-medium leading-snug underline-offset-4 transition hover:underline sm:text-sm';
   return (
     <footer
       className={`border-night-700/50 mx-auto w-full max-w-7xl border-t px-4 pb-28 pt-6 text-center lg:pb-10 2xl:max-w-[96rem] ${className}`}
@@ -33,13 +33,13 @@ export default function AppFooter({ className = '' }: { className?: string }) {
           {tr('Portfolio', 'পোর্টফোলিও')}
         </a>
       </nav>
-      <p className="text-mist-500 mt-4 px-1 text-sm leading-relaxed">
+      <p className="text-mist-500 mt-1 px-1 text-sm leading-relaxed">
         {t('footer.builtWith')}{' '}
         <a
           href="https://abidhasan27.me"
           target="_blank"
           rel="noreferrer"
-          className="text-glow-300 font-medium underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center px-1 text-glow-300 font-medium underline-offset-4 hover:underline"
         >
           Abid Hasan
         </a>

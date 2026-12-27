@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-const NEVER_PRECACHED = /AIChat|EmergencyMap|\.(mp3|m4a|aac|ogg|opus|wav)$/;
+const NEVER_PRECACHED = /AIChat|EmergencyMap|\.(mp3|m4a|aac|ogg|opus|wav)(\.b64)?$|(^|\/)audio\//;
 
 const kB = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 

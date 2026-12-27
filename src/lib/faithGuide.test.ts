@@ -13,13 +13,19 @@ describe('offline guide faith replies (#350)', () => {
     expect(en).not.toContain('verified Qur’an passages');
     expect(en).not.toContain('authentic duas');
 
-    const bn = generateLocalCbtReply('আমাকে একটা ধর্মীয় আয়াত দিন');
+    const bn = generateLocalCbtReply('আমাকে একটা ধর্মীয় আয়াত দিন', {
+      language: 'bn',
+    });
     expect(bn).toContain('ইসলাম, হিন্দুধর্ম, খ্রিস্টধর্ম');
     expect(bn).not.toContain('যাচাই করা আয়াত, তিলাওয়াত ও দোয়া');
 
-    const rb = generateLocalCbtReply('amake ekta ayat dao');
-    expect(rb).toContain('Islam, Hindudhormo, Khristodhormo');
-    expect(rb).not.toContain('Jachai kora ayat, tilawat o doar');
+    // Reply language follows the UI: Roman Bangla in a Bangla UI gets
+    // Bangla script back, so the spoken voice matches.
+    const rb = generateLocalCbtReply('amake ekta ayat dao', {
+      language: 'bn',
+    });
+    expect(rb).toContain('ইসলাম, হিন্দুধর্ম, খ্রিস্টধর্ম');
+    expect(rb).not.toContain('যাচাই করা আয়াত, তিলাওয়াত ও দোয়া');
   });
 
   it('respects the chosen path and only that path', () => {
@@ -53,12 +59,14 @@ describe('offline guide faith replies (#350)', () => {
   it('Bangla replies follow the chosen path too', () => {
     const hinduBn = generateLocalCbtReply('আমি মন্ত্র জপ করতে চাই', {
       faithChoice: 'hinduism',
+      language: 'bn',
     });
     expect(hinduBn).toContain('হিন্দু ভাবনার');
     expect(hinduBn).not.toContain('আয়াত, তিলাওয়াত');
 
     const secularBn = generateLocalCbtReply('আমার জন্য প্রার্থনা করুন', {
       faithChoice: 'secular',
+      language: 'bn',
     });
     expect(secularBn).toContain('ধর্মনিরপেক্ষ');
     expect(secularBn).not.toContain('দোয়ার জন্য');

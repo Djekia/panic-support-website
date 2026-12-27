@@ -372,11 +372,13 @@ describe('Settings trusted contacts, messages, and safety plan UX', () => {
         counts: { episodes: 1 },
         localStores: ['toolbox'],
         skippedDeleted: 2,
+        skippedNewer: 0,
       })
       .mockResolvedValueOnce({
         counts: { episodes: 2 },
         localStores: ['toolbox'],
         skippedDeleted: 0,
+        skippedNewer: 0,
       });
     const { container } = render(<Settings />);
     const input = container.querySelector('input[type="file"]');
@@ -403,6 +405,7 @@ describe('Settings trusted contacts, messages, and safety plan UX', () => {
     ).toBeInTheDocument();
     expect(importUserDataV2).toHaveBeenNthCalledWith(1, 'user-1', backup, {
       allowResurrectDeleted: false,
+      onlyResurrectDeleted: false,
     });
     expect(
       screen.getByText(/Restored on-device data: toolbox/),
@@ -414,6 +417,7 @@ describe('Settings trusted contacts, messages, and safety plan UX', () => {
     await waitFor(() => {
       expect(importUserDataV2).toHaveBeenNthCalledWith(2, 'user-1', backup, {
         allowResurrectDeleted: true,
+        onlyResurrectDeleted: true,
       });
     });
     await waitFor(() => {

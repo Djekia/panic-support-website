@@ -89,7 +89,7 @@ function LoadingFallback() {
 
 function Shell() {
   const { user, loading, authError, logOut } = useAuth();
-  const { t, tr } = useLanguage();
+  const { t, tr, language } = useLanguage();
   const [tab, setTab] = useState<TabId>('home');
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreView, setMoreView] = useState<MoreView>(null);
@@ -198,13 +198,13 @@ function Shell() {
   useCheckInReminder(Boolean(user) || isGuest, () => {
     if ('Notification' in window && Notification.permission === 'granted') {
       const notification = new Notification(tr('A gentle check-in', 'একটি হালকা চেক-ইন'), {
-        body: tr('How are you feeling right now? Tap to open your calm space.', 'এখন কেমন অনুভব করছেন? আপনার শান্ত জায়গা খুলতে ট্যাপ করুন।'),
+        body: tr('Time for your daily check-in. How are you feeling right now?', 'আপনার প্রতিদিনের চেক-ইনের সময় হয়েছে। এখন কেমন অনুভব করছেন?'),
         tag: 'psw-checkin-reminder',
+        lang: language === 'bn' ? 'bn-BD' : 'en',
       });
       notification.onclick = () => {
         window.focus();
-        setPanicOpen(false);
-        setShowEmergencyAlert(false);
+        // Never close Panic Mode or an emergency alert from a reminder tap.
         setMoreOpen(false);
         setTab('more');
         setMoreView('checkin');
@@ -234,11 +234,11 @@ function Shell() {
           'একটি রুটিন রিমাইন্ডারের সময় হয়েছে। খুলতে ট্যাপ করুন।',
         ),
         tag: `psw-routine-${occurrence.itemId}-${occurrence.scheduledFor}`,
+        lang: language === 'bn' ? 'bn-BD' : 'en',
       });
       notification.onclick = () => {
         window.focus();
-        setPanicOpen(false);
-        setShowEmergencyAlert(false);
+        // Never close Panic Mode or an emergency alert from a reminder tap.
         setMoreOpen(false);
         setTab('more');
         setMoreView('routine');
@@ -598,7 +598,7 @@ function Shell() {
             // (a 100dvh chat plus an in-flow footer left a blank scroll
             // block and clipped the rail). Bottom padding reserves room for
             // the fixed mobile tab bar; desktop uses a sidebar instead.
-            'flex h-dvh flex-col overflow-hidden pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0 [@media(max-height:600px)]:[&>header]:hidden'
+            'flex h-dvh flex-col overflow-hidden pb-[calc(3.25rem+env(safe-area-inset-bottom))] lg:pb-0 [@media(max-height:600px)]:[&>header]:hidden'
           : 'min-h-dvh'
       }`}
     >
@@ -623,7 +623,15 @@ function Shell() {
           shell it is a flex child and the transcript shrinks. */}
       <AppHeader
         compact={onChatScreen}
-        title={titleKey ? t(titleKey) : null}
+        title={
+          titleKey === 'nav.routine'
+            ? t('header.routineShort')
+            : titleKey === 'nav.hospitals'
+              ? t('header.hospitalsShort')
+              : titleKey
+                ? t(titleKey)
+                : null
+        }
         guest={isGuest}
         onSignIn={() => setAuthOpen(true)}
         onPanic={openPanic}
@@ -684,7 +692,7 @@ function Shell() {
           role="status"
           className="card-surface fixed inset-x-3 bottom-24 z-50 rounded-3xl p-4 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-96"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-glow-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-glow-300">
             {tr('Reminder', 'রিমাইন্ডার')}
           </p>
           <p className="mt-1 font-medium text-mist-50">{routineDue.occurrence.item.name}</p>

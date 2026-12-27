@@ -109,9 +109,7 @@ describe('account scoping', () => {
     // delete-all and logout (timestamp only, no recipient data).
     const cooldown = byId.get('emergencyEmailCooldown');
     expect(cooldown?.key(null)).toBe('psw_emergency_email_cooldown_guest');
-    expect(cooldown?.key('user-a')).toBe(
-      'psw_emergency_email_cooldown_user-a',
-    );
+    expect(cooldown?.key('user-a')).toBe('psw_emergency_email_cooldown_user-a');
     expect(cooldown?.exportable).toBe(false);
     expect(cooldown?.clearOnWipe).toBe(true);
     expect(cooldown?.clearOnLogout).toBe(true);
@@ -552,7 +550,7 @@ describe('parallel stores + robustness (area 7 audit)', () => {
   });
   it('motivational guest prefs, header theme pair and guest flag are registered', async () => {
     const byId = new Map(LOCAL_STORES.map((s) => [s.id, s]));
-    const mot = byId.get('motivationalNotesGuest');
+    const mot = byId.get('guestMotivationalNotes');
     expect(mot?.key(null)).toBe('psw_motivational_notes_guest');
     expect(mot?.key('user-a')).toBeNull(); // guest-only, never adopted
     expect(mot?.exportable).toBe(true);
@@ -575,7 +573,7 @@ describe('parallel stores + robustness (area 7 audit)', () => {
     localStorage.setItem('psw_header_theme_pair', '{"light":"day"}');
     localStorage.setItem('psw_guest_mode', '1');
     const guestExport = await exportLocalData(null);
-    expect(guestExport.motivationalNotesGuest).toEqual({
+    expect(guestExport.guestMotivationalNotes).toEqual({
       tone: 'gentle',
       favoriteIds: [],
       hidden: false,

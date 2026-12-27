@@ -51,9 +51,9 @@ const toDiagram = ([shape, titleEn, titleBn, captionEn, captionBn, nodes]: Entry
 const CHAPTER_DIAGRAMS: Record<string, Entry> = {
   // ---- CCI Panic ----
   'cci-panic:alarm-system': ['flow', 'The body alarm', 'শরীরের অ্যালার্ম',
-    'The alarm rings at full volume with no real danger — loud, frightening, and it still settles.',
-    'আসল বিপদ ছাড়াই অ্যালার্ম পুরো জোরে বাজে — জোরালো, ভয়ংকর, তবু তা শান্ত হয়।',
-    [['Alarm rings', 'অ্যালার্ম বাজে'], ['Heart races', 'হৃৎস্পন্দন বাড়ে'], ['No real danger', 'আসল বিপদ নেই'], ['Wave settles', 'ঢেউ শান্ত হয়']]],
+    'The alarm can ring at full volume — loud and frightening, and it usually settles. Worrying symptoms still mean call 999 first.',
+    'বিপদ ছাড়াও অ্যালার্ম বাজতে পারে — জোরালো ও ভয়ংকর, আর সাধারণত তা শান্ত হয়। উদ্বেগজনক লক্ষণ থাকলে আগে 999-এ কল করুন।',
+    [['Alarm rings', 'অ্যালার্ম বাজে'], ['Heart races', 'হৃৎস্পন্দন বাড়ে'], ['Alarm can ring without danger', 'বিপদ ছাড়াও অ্যালার্ম বাজতে পারে'], ['Wave usually settles', 'ঢেউ সাধারণত শান্ত হয়']]],
   'cci-panic:panic-cycle': ['cycle', 'How the cycle turns', 'চক্র কীভাবে ঘোরে',
     'Each step feeds the next — and the cycle can slow at any step.',
     'প্রতিটি ধাপ পরেরটিকে বাড়ায় — আর যেকোনো ধাপে চক্র ধীর হতে পারে।',

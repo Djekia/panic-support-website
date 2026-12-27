@@ -7,6 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import { useLanguage, type StringKey } from '../i18n/LanguageContext';
+import { CrisisTextBanner } from './ui';
 
 interface Balloon {
   id: number;
@@ -87,7 +88,7 @@ export default function WorryBalloon() {
             key={key}
             type="button"
             onClick={() => setText(t(key))}
-            className="min-h-9 rounded-full border border-night-700 px-3 text-xs font-medium text-mist-300 hover:text-mist-50"
+            className="min-h-11 rounded-full border border-night-700 px-3 text-xs font-medium text-mist-300 hover:text-mist-50"
           >
             {t(key)}
           </button>
@@ -103,6 +104,7 @@ export default function WorryBalloon() {
         {t('worry.float')}
       </button>
 
+      <CrisisTextBanner text={[text, ...balloons.map((b) => b.text)]} />
       <p className="text-xs text-mist-500">{t('worry.privacy')}</p>
       <p className="sr-only" role="status" aria-live="polite">
         {announce}

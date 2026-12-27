@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getUserDoc, setUserDoc } from '../lib/db';
 import {
   MOTIVATIONAL_NOTES,
+  motivationalNoteLabel,
+  motivationalNoteText,
   type MotivationTone,
   type MotivationalNote,
 } from '../data/motivationalNotes';
@@ -106,14 +108,16 @@ export function useMotivationPreferences(uid: string | null) {
 export function MotivationalNoteControls({
   note, prefs, loading, saveError, update, onToneChange,
 }: {
-  note: MotivationalNote;
+  // Admin-added notes may not have Bangla fields yet.
+  note: Omit<MotivationalNote, 'labelBn' | 'textBn'> &
+    Partial<Pick<MotivationalNote, 'labelBn' | 'textBn'>>;
   prefs: Preferences;
   loading: boolean;
   saveError: string;
   update: (patch: Partial<Preferences>) => Promise<void>;
   onToneChange: () => void;
 }) {
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
   const [copyMsg, setCopyMsg] = useState('');
   const isFavorite = prefs.favoriteIds.includes(note.id);
   const favorites = MOTIVATIONAL_NOTES.filter((n) => prefs.favoriteIds.includes(n.id));
@@ -137,7 +141,7 @@ export function MotivationalNoteControls({
             disabled={loading}
             aria-pressed={prefs.tone === tone}
             onClick={() => { void update({ tone }); onToneChange(); }}
-            className={`min-h-10 rounded-full border px-3.5 py-2 text-xs font-medium capitalize disabled:opacity-50 ${
+            className={`min-h-11 rounded-full border px-3.5 py-2 text-xs font-medium capitalize disabled:opacity-50 ${
               prefs.tone === tone
                 ? 'border-glow-400 bg-glow-500/20 text-glow-300'
                 : 'border-night-700 text-mist-500'
@@ -156,14 +160,14 @@ export function MotivationalNoteControls({
               ? prefs.favoriteIds.filter((id) => id !== note.id)
               : [...prefs.favoriteIds, note.id],
           })}
-          className="min-h-10 rounded-full border border-night-700 px-3.5 py-2 text-xs font-medium text-mist-300 disabled:opacity-50"
+          className="min-h-11 rounded-full border border-night-700 px-3.5 py-2 text-xs font-medium text-mist-300 disabled:opacity-50"
         >
           {isFavorite ? tr('♥ Saved', '♥ সংরক্ষিত') : tr('♡ Save favourite', '♡ পছন্দে সংরক্ষণ করুন')}
         </button>
         <button
           type="button"
-          onClick={() => void copy(note.text)}
-          className="min-h-10 rounded-full border border-night-700 px-3.5 py-2 text-xs font-medium text-mist-300"
+          onClick={() => void copy(motivationalNoteText(note, language))}
+          className="min-h-11 rounded-full border border-night-700 px-3.5 py-2 text-xs font-medium text-mist-300"
         >
           {tr('Copy note', 'নোট কপি করুন')}
         </button>
@@ -171,7 +175,7 @@ export function MotivationalNoteControls({
           type="button"
           disabled={loading}
           onClick={() => void update({ hidden: true })}
-          className="min-h-10 rounded-full border border-night-700 px-3.5 py-2 text-xs font-medium text-mist-500 disabled:opacity-50"
+          className="min-h-11 rounded-full border border-night-700 px-3.5 py-2 text-xs font-medium text-mist-500 disabled:opacity-50"
         >
           {tr('Hide', 'লুকান')}
         </button>
@@ -186,14 +190,14 @@ export function MotivationalNoteControls({
           <ul className="space-y-1.5">
             {favorites.map((fav) => (
               <li key={fav.id} className="flex items-start justify-between gap-2 text-xs leading-relaxed text-mist-300">
-                <span>{fav.text}</span>
+                <span>{motivationalNoteText(fav, language)}</span>
                 <span className="flex shrink-0 gap-1">
-                  <button type="button" onClick={() => void copy(fav.text)} className="px-1 text-glow-300">{tr('Copy', 'কপি')}</button>
+                  <button type="button" onClick={() => void copy(motivationalNoteText(fav, language))} className="inline-flex min-h-11 items-center px-2 text-glow-300">{tr('Copy', 'কপি')}</button>
                   <button
                     type="button"
-                    aria-label={tr(`Remove favourite: ${fav.label}`, `পছন্দ থেকে সরান: ${fav.label}`)}
+                    aria-label={tr(`Remove favourite: ${fav.label}`, `পছন্দ থেকে সরান: ${motivationalNoteLabel(fav, 'bn')}`)}
                     onClick={() => void update({ favoriteIds: prefs.favoriteIds.filter((id) => id !== fav.id) })}
-                    className="px-1 text-rosesoft-300"
+                    className="inline-flex min-h-11 items-center px-2 text-rosesoft-300"
                   >
                     {tr('Remove', 'সরান')}
                   </button>

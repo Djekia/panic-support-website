@@ -3,8 +3,8 @@
  * Full admin access is strictly restricted to the verified owner
  * (GitHub owner account or verified owner email). Moderators appointed
  * by the admin (see `moderators/{email}` in `firestore.rules`) get a
- * narrower role: read the user directory and edit site content, but
- * never manage moderators or delete user summaries.
+ * narrower role: edit site content only. Moderators cannot read the
+ * user directory, manage moderators, or delete user summaries.
  */
 import type { User } from 'firebase/auth';
 import type {
@@ -36,12 +36,6 @@ export function isAdminLocation(
   const path = loc.pathname.replace(/\/+$/, '').toLowerCase();
   const hash = loc.hash.replace(/\/+$/, '').toLowerCase();
   return path === ADMIN_ROUTE_PATH || hash === `#${ADMIN_ROUTE_PATH}`;
-}
-
-export function hasGithubProvider(
-  user: Pick<User, 'providerData'> | null | undefined,
-): boolean {
-  return Boolean(user?.providerData?.some((p) => p.providerId === 'github.com'));
 }
 
 export function hasGithubOwner(
@@ -126,27 +120,26 @@ export const MODERATOR_SCOPE_CONTENT = 'content';
 export const MODERATOR_DEFAULT_TTL_DAYS = 90;
 
 /**
- * Whether a moderator grant is still in force at `now`. Legacy grants
- * with no recorded expiry (`expiresAt` 0/absent) stay in force until
- * the admin removes or re-appoints them — silently expiring existing
- * moderators on upgrade would lock them out without warning.
+ * Whether a moderator grant is still in force at `now`. Expiry is
+ * mandatory: a grant with no recorded expiry (`expiresAt` 0/absent,
+ * the legacy shape) confers nothing — remove and re-appoint it.
+ * `firestore.rules` enforces the same.
  */
 export function isModeratorGrantActive(
   entry: Pick<ModeratorEntry, 'expiresAt'> | null | undefined,
   now = Date.now(),
 ): boolean {
   if (!entry) return false;
-  return !entry.expiresAt || entry.expiresAt > now;
+  return entry.expiresAt > now;
 }
 
-/** Whether a grant carries a scope (legacy grants default to content). */
+/** Whether a grant carries a scope (no recorded scopes = no scope). */
 export function moderatorHasScope(
   entry: Pick<ModeratorEntry, 'scopes'> | null | undefined,
   scope: string = MODERATOR_SCOPE_CONTENT,
 ): boolean {
   if (!entry) return false;
-  const scopes = entry.scopes?.length ? entry.scopes : [MODERATOR_SCOPE_CONTENT];
-  return scopes.includes(scope);
+  return (entry.scopes ?? []).includes(scope);
 }
 
 /**

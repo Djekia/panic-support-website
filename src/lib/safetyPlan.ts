@@ -22,8 +22,8 @@ export const SUGGESTED_COPING_STEP_ITEMS: SuggestedCopingStep[] = [
     bn: '5-4-3-2-1 গ্রাউন্ডিং: দেখতে পাওয়া ৫টি, অনুভব করা ৪টি, শুনতে পাওয়া ৩টি জিনিসের নাম বলুন',
   },
   {
-    en: 'Remind myself: panic sensations peak and pass; I am physically safe',
-    bn: 'নিজেকে মনে করাই: প্যানিকের অনুভূতি চূড়ায় উঠে কেটে যায়; শারীরিকভাবে আমি নিরাপদ',
+    en: 'Sit down somewhere safe. Panic waves usually peak and ease; if I have worrying physical symptoms or feel unsafe, I will call 999 or seek urgent care',
+    bn: 'নিরাপদ জায়গায় বসুন। প্যানিকের ঢেউ সাধারণত চূড়ায় উঠে কমে; উদ্বেগজনক শারীরিক লক্ষণ থাকলে বা অনিরাপদ বোধ করলে 999-এ কল করব বা জরুরি চিকিৎসা নেব',
   },
   {
     en: 'Sip cool water or splash cold water on my face',
@@ -34,11 +34,6 @@ export const SUGGESTED_COPING_STEP_ITEMS: SuggestedCopingStep[] = [
     bn: 'তাজা বাতাসে যান বা নিরিবিলি কোথাও বসে বিশ্বস্ত একজনকে মেসেজ করুন',
   },
 ];
-
-/** English suggestions (unchanged) for callers that only need the text. */
-export const SUGGESTED_COPING_STEPS: string[] = SUGGESTED_COPING_STEP_ITEMS.map(
-  (step) => step.en,
-);
 
 /** Parse free-text coping steps into clean individual step items. */
 export function parsePlanSteps(stepsText: string): string[] {
@@ -107,16 +102,55 @@ export function isSafetyPlanEmpty(plan: SafetyPlanFields): boolean {
   return SECTIONS.every(({ key }) => !plan[key].trim());
 }
 
+export interface SafetyPlanContact {
+  name: string;
+  relation?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface SafetyPlanExportOptions {
+  /** Trusted people whose numbers belong on the offline plan. */
+  contacts?: readonly SafetyPlanContact[];
+  /** Explicit toggle; default on when contacts are supplied. */
+  includeContacts?: boolean;
+}
+
+function contactLines(opts: SafetyPlanExportOptions | undefined): string[] {
+  if (!opts?.contacts?.length || opts.includeContacts === false) return [];
+  return opts.contacts
+    .filter((c) => c.name.trim())
+    .map((c) => {
+      const bits = [
+        c.name.trim(),
+        c.relation?.trim() ? `(${c.relation.trim()})` : '',
+        c.phone?.trim() ?? '',
+        c.email?.trim() ?? '',
+      ].filter(Boolean);
+      return `- ${bits.join(' · ')}`;
+    });
+}
+
+const contactsHeading = (lang: SafetyPlanLang) =>
+  lang === 'bn'
+    ? 'বিশ্বস্ত মানুষ (নাম ও নম্বর)'
+    : 'Trusted people (names & numbers)';
+
 export function buildSafetyPlanText(
   plan: SafetyPlanFields,
   lang: SafetyPlanLang = 'en',
+  opts?: SafetyPlanExportOptions,
 ): string {
   const bn = lang === 'bn';
   const body = SECTIONS.map((section) => {
     const label = sectionLabel(section, lang);
     return `${label}\n${'-'.repeat(label.length)}\n${plan[section.key].trim() || (bn ? '(নেই)' : '(none)')}`;
   }).join('\n\n');
-  return `${bn ? 'আমার নিরাপত্তা পরিকল্পনা' : 'My safety plan'}\n\n${SAFETY_PLAN_CRISIS_LINE[lang]}\n\n${body}`;
+  const people = contactLines(opts);
+  const peopleBlock = people.length
+    ? `\n\n${contactsHeading(lang)}\n${'-'.repeat(contactsHeading(lang).length)}\n${people.join('\n')}`
+    : '';
+  return `${bn ? 'আমার নিরাপত্তা পরিকল্পনা' : 'My safety plan'}\n\n${SAFETY_PLAN_CRISIS_LINE[lang]}${peopleBlock}\n\n${body}`;
 }
 
 export function escapeHtml(value: string): string {
@@ -132,6 +166,7 @@ export function buildSafetyPlanPrintHtml(
   plan: SafetyPlanFields,
   dateStr: string,
   lang: SafetyPlanLang = 'en',
+  opts?: SafetyPlanExportOptions,
 ): string {
   const bn = lang === 'bn';
   const title = bn ? 'আমার নিরাপত্তা পরিকল্পনা' : 'My safety plan';
@@ -144,13 +179,13 @@ export function buildSafetyPlanPrintHtml(
 <html lang="${bn ? 'bn' : 'en'}"><head><meta charset="utf-8">
 <title>${title}</title>
 <style>@page { margin: 2cm; } html { font-size: 15px; }
-body { font-family: Georgia, 'Times New Roman', serif; color: #111; margin: 0; }
+body { font-family: Georgia, 'Noto Serif Bengali', 'Noto Sans Bengali', 'Times New Roman', serif; color: #111; margin: 0; }
 h1 { font-size: 1.7rem; margin: 0 0 .3rem; }
 .date { color: #555; font-size: .85rem; margin: 0 0 2rem; }</style></head>
 <body><h1>${title}</h1>
 <p class="date">${bn ? 'ছাপা হয়েছে' : 'Printed on'} ${escapeHtml(dateStr)}${bn ? '।' : '.'}</p>
 <p style="margin:0 0 1.5rem;padding:.8rem 1rem;border:2px solid #111;font-size:1.05rem;line-height:1.6;">${escapeHtml(SAFETY_PLAN_CRISIS_LINE[lang])}</p>
-${SECTIONS.map((sec) => section(sectionLabel(sec, lang), plan[sec.key])).join('')}
+${contactLines(opts).length ? section(contactsHeading(lang), contactLines(opts).join('\n')) : ''}${SECTIONS.map((sec) => section(sectionLabel(sec, lang), plan[sec.key])).join('')}
 </body></html>`;
 }
 
@@ -243,6 +278,10 @@ export function saveGuestSafetyPlan(plan: SafetyPlanFields): void {
 
 export function flushGuestSafetyPlanWrites(): Promise<void> {
   return guestSafetyPlanStore.flush(null);
+}
+
+export function decryptGuestSafetyPlan(raw: string): Promise<SafetyPlanFields> {
+  return guestSafetyPlanStore.decryptRaw(raw);
 }
 
 export function clearGuestSafetyPlanCache(): void {

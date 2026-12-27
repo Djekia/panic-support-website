@@ -99,7 +99,7 @@ function HelplineRow({
                   href={helpline.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline"
+                  className="inline-flex min-h-11 items-center underline"
                 >
                   {sourceHost(helpline.sourceUrl)}
                 </a>

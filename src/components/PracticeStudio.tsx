@@ -10,7 +10,12 @@ import { addItem, deleteItem, updateItem } from '../lib/db';
 import type { ExposureStep, PracticeSession } from '../types';
 import { MEDITATIONS, type Meditation } from '../data/meditations';
 import { MEDITATIONS_BN } from '../data/meditationsBn';
-import { bnMeditationAudioSrc, bnTechniqueAudioSrc, resolveBnAudioSrc } from '../data/bnAudio';
+import {
+  bnMeditationAudioSrc,
+  bnTechniqueAudioSrc,
+  primeAudioElement,
+  resolveBnAudioSrc,
+} from '../data/bnAudio';
 import { pickVoice, splitSentences } from '../lib/speech';
 import {
   TECHNIQUES,
@@ -117,9 +122,13 @@ function SyncedMeditationCard({
     setShowTranscript(true);
     setTtsIdx(startIdx);
     setTtsStatus('playing');
+    // Unlock playback inside the tap gesture, before the async decode.
+    let awaitingRealSrc = true;
+    primeAudioElement(audio);
     audio.playbackRate = rateRef.current;
     audio.onended = () => {
       if (generation !== generationRef.current) return;
+      if (awaitingRealSrc) return;
       if (startIdx + 1 >= bn.transcript.length) {
         setTtsStatus('idle');
         setTtsIdx(0);
@@ -134,6 +143,7 @@ function SyncedMeditationCard({
     };
     audio.onerror = () => {
       if (generation !== generationRef.current) return;
+      if (awaitingRealSrc) return;
       // MP3 missing/unreachable: fall back to device Bangla voice if any.
       if (pickVoice(window.speechSynthesis?.getVoices() ?? [], 'bn-BD')) {
         speakBnFrom(startIdx);
@@ -145,6 +155,7 @@ function SyncedMeditationCard({
     resolveBnAudioSrc(bnMeditationAudioSrc(m.id, startIdx))
       .then((url) => {
         if (generation !== generationRef.current) return;
+        awaitingRealSrc = false;
         audio.src = url;
         audio.playbackRate = rateRef.current;
         return audio.play();
@@ -293,7 +304,7 @@ function SyncedMeditationCard({
                   type="button"
                   aria-pressed={rate === r}
                   onClick={() => { setRate(r); rateRef.current = r; if (bnAudioRef.current) bnAudioRef.current.playbackRate = r; if (bnMode === 'tts' && ttsStatus === 'playing') speakBnFrom(ttsIdx); }}
-                  className={`min-h-9 rounded-full px-2.5 ${rate === r ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
+                  className={`min-h-11 min-w-11 rounded-full px-2.5 ${rate === r ? 'bg-glow-500/30 font-semibold text-glow-300 ring-1 ring-glow-400/50' : 'text-mist-300 hover:text-mist-100'}`}
                 >
                   {r}×
                 </button>
@@ -338,7 +349,11 @@ function SyncedMeditationCard({
           aria-live="polite"
         >
           <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-glow-300">
-            {tr(`Now speaking · Part ${activeIdx + 1} of ${transcript.length}`, `এখন বলা হচ্ছে · ${transcript.length} অংশের ${activeIdx + 1} নম্বর অংশ`)}
+            {isPlaying && !bnAudioError
+              ? tr(`Now speaking · Part ${activeIdx + 1} of ${transcript.length}`, `এখন বলা হচ্ছে · ${transcript.length} অংশের ${activeIdx + 1} নম্বর অংশ`)
+              : ttsStatus === 'paused'
+                ? tr(`Paused · Part ${activeIdx + 1} of ${transcript.length}`, `থামানো আছে · ${transcript.length} অংশের ${activeIdx + 1} নম্বর অংশ`)
+                : tr(`Transcript · Part ${activeIdx + 1} of ${transcript.length}`, `ট্রান্সক্রিপ্ট · ${transcript.length} অংশের ${activeIdx + 1} নম্বর অংশ`)}
           </span>
           {transcript[activeIdx]}
         </div>
@@ -349,7 +364,7 @@ function SyncedMeditationCard({
           type="button"
           onClick={() => setShowTranscript((v) => !v)}
           aria-expanded={showTranscript}
-          className="text-xs font-semibold text-glow-300"
+          className="inline-flex min-h-11 items-center text-xs font-semibold text-glow-300"
         >
           {showTranscript ? tr('Hide transcript', 'ট্রান্সক্রিপ্ট লুকান') : tr('Show transcript', 'ট্রান্সক্রিপ্ট দেখান')}
         </button>
@@ -358,7 +373,7 @@ function SyncedMeditationCard({
             type="button"
             aria-pressed={autoFollow}
             onClick={() => setAutoFollow((v) => !v)}
-            className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
+            className={`inline-flex min-h-11 items-center rounded-full border px-3 text-[11px] ${
               autoFollow
                 ? 'border-glow-400/40 bg-glow-500/15 text-glow-300'
                 : 'border-night-700 text-mist-500'
@@ -402,7 +417,7 @@ function SyncedMeditationCard({
         <button
           type="button"
           onClick={onSavePractice}
-          className="rounded-full border border-glow-400/30 bg-glow-500/10 px-3.5 py-2 text-xs font-medium text-glow-300 hover:bg-glow-500/15"
+          className="inline-flex min-h-11 items-center rounded-full border border-glow-400/30 bg-glow-500/10 px-3.5 text-xs font-medium text-glow-300 hover:bg-glow-500/15"
         >
           {tr('Record practice session', 'অনুশীলনের সেশন লিখে রাখুন')}
         </button>
@@ -621,14 +636,18 @@ function TechniqueCard({
     setBnAudioError(false);
     setActiveStep(idx);
     setPlayingAudio(true);
-    // src set after base64 decode below
+    // Unlock inside the tap gesture; real src set after decode below.
+    let awaitingRealSrc = true;
+    primeAudioElement(audio);
     audio.onended = () => {
       if (cancelledRef.current) return;
+      if (awaitingRealSrc) return;
       if (idx + 1 >= steps.length) { setPlayingAudio(false); setActiveStep(null); return; }
       bnTimerRef.current = window.setTimeout(() => { if (!cancelledRef.current) playBnStep(idx + 1); }, 500);
     };
     audio.onerror = () => {
       if (cancelledRef.current) return;
+      if (awaitingRealSrc) return;
       setBnAudioError(true);
       setPlayingAudio(false);
       setActiveStep(null);
@@ -636,6 +655,7 @@ function TechniqueCard({
     resolveBnAudioSrc(bnTechniqueAudioSrc(t.id, idx))
       .then((url) => {
         if (cancelledRef.current) return;
+        awaitingRealSrc = false;
         audio.src = url;
         return audio.play();
       })
@@ -719,14 +739,14 @@ function TechniqueCard({
           type="button"
           onClick={() => (playingAudio ? stopSpeech() : speakFromStep(0))}
           disabled={!bn && !available}
-          className="inline-flex items-center gap-2 rounded-full border border-glow-400/30 bg-glow-500/10 px-3.5 py-2 text-xs font-medium text-glow-300 hover:bg-glow-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-glow-400/30 bg-glow-500/10 px-3.5 text-xs font-medium text-glow-300 hover:bg-glow-500/15 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <IconHeadphones className="h-4 w-4" />
           {playingAudio ? tr('Stop synced audio', 'সিঙ্ক করা অডিও বন্ধ করুন') : tr('Play synced audio', 'সিঙ্ক করা অডিও চালান')}
         </button>
         <button
           type="button"
-          className="px-2 py-2 text-xs font-medium text-glow-300"
+          className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-glow-300"
           onClick={() => setStepsOpen((v) => !v)}
           aria-expanded={stepsOpen}
         >
@@ -875,9 +895,9 @@ function ExposureHierarchy({ uid, onSignIn }: { uid: string | null; onSignIn?: (
                       {i + 1}. {step.title} <span className="text-mist-500">{tr(`· expected fear ${step.fear}/10`, `· প্রত্যাশিত ভয় ${step.fear}/10`)}</span>
                     </p>
                     <div className="flex gap-1">
-                      <button type="button" aria-label={tr(`Move ${step.title} up`, `${step.title} উপরে সরান`)} disabled={i === 0} onClick={() => void move(i, -1)} className="min-h-9 rounded-full border border-night-700/60 px-2.5 text-xs text-mist-300 disabled:opacity-40">↑</button>
-                      <button type="button" aria-label={tr(`Move ${step.title} down`, `${step.title} নিচে সরান`)} disabled={i === steps.length - 1} onClick={() => void move(i, 1)} className="min-h-9 rounded-full border border-night-700/60 px-2.5 text-xs text-mist-300 disabled:opacity-40">↓</button>
-                      <button type="button" onClick={() => void remove(step)} className="min-h-9 rounded-full border border-night-700/60 px-2.5 text-xs text-rosesoft-300">{tr('Delete', 'মুছে ফেলুন')}</button>
+                      <button type="button" aria-label={tr(`Move ${step.title} up`, `${step.title} উপরে সরান`)} disabled={i === 0} onClick={() => void move(i, -1)} className="min-h-11 min-w-11 rounded-full border border-night-700/60 px-2.5 text-xs text-mist-300 disabled:opacity-40">↑</button>
+                      <button type="button" aria-label={tr(`Move ${step.title} down`, `${step.title} নিচে সরান`)} disabled={i === steps.length - 1} onClick={() => void move(i, 1)} className="min-h-11 min-w-11 rounded-full border border-night-700/60 px-2.5 text-xs text-mist-300 disabled:opacity-40">↓</button>
+                      <button type="button" onClick={() => void remove(step)} className="min-h-11 min-w-11 rounded-full border border-night-700/60 px-2.5 text-xs text-rosesoft-300">{tr('Delete', 'মুছে ফেলুন')}</button>
                     </div>
                   </div>
                   {last && (
@@ -1060,6 +1080,12 @@ export default function PracticeStudio({ onSignIn }: { onSignIn?: () => void } =
         title={tr('Practice studio', 'অনুশীলনের স্টুডিও')}
         sub={tr('Synchronized audio & transcripts, step-by-step spoken exercises, and calming games.', 'সিঙ্ক করা অডিও ও ট্রান্সক্রিপ্ট, ধাপে ধাপে বলা অনুশীলন এবং শান্ত করার খেলা।')}
       />
+      <p className="mb-4 rounded-2xl border border-glow-400/25 bg-glow-500/10 p-3 text-sm leading-relaxed text-mist-100">
+        {tr(
+          'Before you practise: sit or lie somewhere safe, and never practise while driving. Stop if you feel pain, dizziness, chest pain, trouble breathing, or faintness. Worrying, new, or severe symptoms mean call 999 first or seek urgent care — do not assume they are panic.',
+          'অনুশীলনের আগে: নিরাপদ জায়গায় বসুন বা শুয়ে পড়ুন, আর গাড়ি চালানোর সময় কখনো অনুশীলন করবেন না। ব্যথা, মাথা ঘোরা, বুকে ব্যথা, শ্বাসকষ্ট বা অজ্ঞান ভাব হলে থামুন। উদ্বেগজনক, নতুন বা গুরুতর লক্ষণ থাকলে প্রথমে 999-এ কল করুন বা জরুরি চিকিৎসা নিন — এগুলোকে প্যানিক ধরে নেবেন না।',
+        )}
+      </p>
       <LoadErrorNotice message={loadError} />
       {!uid && (
         <p className="mb-4 rounded-2xl border border-glow-400/25 bg-glow-500/10 p-3 text-sm leading-relaxed text-mist-100">
@@ -1093,7 +1119,7 @@ export default function PracticeStudio({ onSignIn }: { onSignIn?: () => void } =
             type="button"
             onClick={() => setSection(tab.id)}
             aria-pressed={section === tab.id}
-            className={`min-h-10 rounded-full border px-3.5 text-xs font-semibold ${
+            className={`min-h-11 rounded-full border px-3.5 text-xs font-semibold ${
               section === tab.id
                 ? 'border-glow-400 bg-glow-500/20 text-glow-300'
                 : 'border-night-700 text-mist-500 hover:text-mist-100'

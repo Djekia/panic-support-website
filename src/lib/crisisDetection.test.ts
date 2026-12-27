@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isCrisisMessage } from './crisisDetection';
+import {
+  isCrisisFollowUp,
+  isCrisisMessage,
+  isPhysicalSymptomMessage,
+} from './crisisDetection';
 import { CRISIS_EXAMPLES, KNOWN_MISSES } from './crisisDetection.fixture';
 import {
   CRISIS_PROMPT_SUFFIX,
@@ -31,8 +35,15 @@ describe.each([
 
   it.each(examples(lang, false))('does not react to: %s', (text) => {
     expect(isCrisisMessage(text)).toBe(false);
-    expect(getReplyLimits(true, text).maxTokens).toBe(VOICE_MAX_TOKENS);
-    expect(generateLocalCbtReply(text)).not.toContain('999');
+    if (isPhysicalSymptomMessage(text)) {
+      // Not suicidal, but worrying physical symptoms still get
+      // 999-first medical guidance and a full-length reply (P0-2).
+      expect(getReplyLimits(true, text).maxTokens).toBe(DEFAULT_MAX_TOKENS);
+      expect(generateLocalCbtReply(text)).toContain('999');
+    } else {
+      expect(getReplyLimits(true, text).maxTokens).toBe(VOICE_MAX_TOKENS);
+      expect(generateLocalCbtReply(text)).not.toContain('999');
+    }
   });
 });
 
@@ -60,5 +71,55 @@ describe('crisis detection', () => {
       true,
     );
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe('imminent means/plan and third-person-now (P1-1)', () => {
+  it.each([
+    'I have pills ready and I am going to take them all',
+    'my brother is on the roof saying he will jump right now',
+    'amar vai chhade uthe bolche ekhoni laf dibe',
+    'আমার ভাই ছাদে উঠে বলছে এখনই লাফ দিবে',
+    'I have a plan and I will do it when everyone sleeps',
+    'ghumiye porle ami kajta kore felbo, plan ready',
+    'সবাই ঘুমালে আমি কাজটা করে ফেলব, পরিকল্পনা তৈরি',
+    'ওষুধ তৈরি রেখেছি, সব খেয়ে ফেলব',
+  ])('detects: %s', (text) => {
+    expect(isCrisisMessage(text)).toBe(true);
+    expect(generateLocalCbtReply(text)).toContain('999');
+  });
+
+  it('carries crisis state across one short follow-up turn', () => {
+    expect(isCrisisFollowUp('yes, tonight', 'I want to die')).toBe(true);
+    expect(isCrisisFollowUp('ajkei, ekhoni', 'ami morte chai')).toBe(true);
+    expect(isCrisisFollowUp('আজকেই, এখনই', 'আমি মরতে চাই')).toBe(true);
+    expect(isCrisisFollowUp('yes, tonight', 'I feel anxious')).toBe(false);
+    expect(
+      isCrisisFollowUp('yes, I called my sister', 'I want to die'),
+    ).toBe(false);
+  });
+});
+
+describe('worrying physical symptoms (P0-2)', () => {
+  it.each([
+    'chest pain, cannot breathe, I think I am dying',
+    'buke betha, dom nite parchi na',
+    'বুকে ব্যথা, শ্বাস নিতে পারছি না',
+    'My chest feels tight and I feel on edge',
+    'I fainted just now',
+    'শ্বাসকষ্ট হচ্ছে, অজ্ঞান লাগছে',
+    'shashkoshto hocche, oggan lagche',
+    'one sided weakness and slurred speech',
+  ])('detects: %s', (text) => {
+    expect(isPhysicalSymptomMessage(text)).toBe(true);
+  });
+
+  it.each([
+    'What if I faint and die alone in the lift? this fear comes daily',
+    'no chest pain, just worried',
+    'can you suggest some breathing exercise for before viva',
+    'I feel anxious about my exam',
+  ])('does not over-trigger: %s', (text) => {
+    expect(isPhysicalSymptomMessage(text)).toBe(false);
   });
 });

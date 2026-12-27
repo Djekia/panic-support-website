@@ -37,6 +37,8 @@ const en = {
   'nav.more': 'More',
   'nav.checkin': 'Daily check-in',
   'nav.routine': 'Medicine & routine',
+  'header.routineShort': 'Medicine',
+  'header.hospitalsShort': 'Hospitals',
   'dash.cardCheckinTitle': 'Daily check-in',
   'dash.cardCheckinBody': 'Where your time went, five inner voices, your patterns — 2 minutes each evening.',
   'nav.episodes': 'Episode tracker',
@@ -323,7 +325,7 @@ const en = {
   'reset.feetTitle': 'Feet on the floor',
   'reset.feetBody': 'Press both feet flat into the floor. Feel the ground holding you. Now look around and name one colour you can see.',
   'reset.doneTitle': 'You did it',
-  'reset.doneBody': 'You are here, in this moment. This wave will pass, like the ones before it. Stay seated, sip some water if you can.',
+  'reset.doneBody': 'You are here, in this moment. This wave usually eases with time. Stay seated, sip some water if you can. If you have worrying physical symptoms or feel unsafe, call 999 first.',
   'reset.next': 'Next',
   'reset.back': 'Back',
   'reset.skip': 'Skip this step',
@@ -368,7 +370,7 @@ const en = {
     'Tap each circle as you notice one ({done}/{total}). No rush.',
   'panic.wellDone': 'Well done.',
   'panic.hereMoment':
-    'You are here, in this moment. The feeling will pass.',
+    'You are here, in this moment. This wave usually eases with time.',
   'panic.doAgain': 'Do it again',
   'panic.back': 'Back',
   'panic.next': 'Next',
@@ -391,11 +393,12 @@ const en = {
     'Guest mode: calming tools work without an account. Anything you save as a guest stays on this device.',
   'panic.reachOutTitle': 'Need a person right now?',
   'panic.reachOutBody':
-    'You do not need an account to reach out. Call 999 for emergency help, or call a trusted person from your phone contacts.',
+    'In immediate danger, call 999 first (free, 24/7). Kaan Pete Roi 09612-119911 is open daily 3pm–3am (not 24/7; a normal call charge may apply). You do not need an account to reach out — or reach a trusted person below.',
   'panic.call999': 'Call 999 (emergency)',
   'panic.reachOutBodySignedIn':
-    'In immediate danger, call 999 first. Kaan Pete Roi 09612-119911 is open daily 3pm–3am (not 24/7). Or reach a trusted person below.',
-  'panic.callKaan': 'Kaan Pete Roi 09612-119911 (daily 3pm–3am)',
+    'In immediate danger, call 999 first (free, 24/7). Kaan Pete Roi 09612-119911 is open daily 3pm–3am (not 24/7; a normal call charge may apply). Or reach a trusted person below.',
+  'panic.callKaan':
+    'Kaan Pete Roi 09612-119911 (daily 3pm–3am, not 24/7; normal call charge may apply)',
   'error.eyebrow': 'Something went wrong',
   'error.title': 'The app hit an unexpected problem',
   'error.body':
@@ -407,7 +410,7 @@ const en = {
     'Drop your shoulders and unclench your jaw. Breathe in gently for 4 seconds, then let the out-breath fall out for 6. Name 3 steady things you can see. If you feel unsafe or have worrying physical symptoms, call 999.',
   'error.call999': 'Call 999 (emergency)',
   'offline.body':
-    "You're offline right now. Calm space — breathing, grounding, and calm games — still works. Notes, your safety plan, and sync need a connection, so anything you type may not save until you're back online.",
+    "You're offline right now. Calm space, your safety plan on this device, breathing, grounding, and calm games still work. Sync needs a connection, so account data may not update until you're back online.",
   'offline.dismiss': 'Dismiss offline notice',
   'footer.navLabel': 'Footer',
   'footer.builtWith': 'Built with ❤️ by',
@@ -513,6 +516,8 @@ const bn: Partial<Record<StringKey, string>> = {
   'nav.episodes': 'এপিসোড ট্র্যাকার',
   'nav.checkin': 'দৈনিক চেক-ইন',
   'nav.routine': 'ওষুধ ও রুটিন',
+  'header.routineShort': 'ওষুধ',
+  'header.hospitalsShort': 'হাসপাতাল',
   'dash.cardCheckinTitle': 'দৈনিক চেক-ইন',
   'dash.cardCheckinBody': 'সময় কোথায় গেছে, পাঁচটি ভেতরের কণ্ঠ, আপনার প্যাটার্ন — প্রতি সন্ধ্যায় ২ মিনিট।',
   'nav.faith': 'বিশ্বাস ও উক্তি',
@@ -796,7 +801,7 @@ const bn: Partial<Record<StringKey, string>> = {
   'reset.feetTitle': 'পা মেঝেতে',
   'reset.feetBody': 'দুই পা মেঝেতে সমান করে চাপ দিন। মাটি আপনাকে ধরে রেখেছে, অনুভব করুন। এবার চারপাশে তাকিয়ে দেখতে পাওয়া একটি রঙের নাম বলুন।',
   'reset.doneTitle': 'আপনি পেরেছেন',
-  'reset.doneBody': 'আপনি এখানে, এই মুহূর্তে আছেন। আগেরগুলোর মতো এই ঢেউটাও কেটে যাবে। বসে থাকুন, পারলে একটু পানি খান।',
+  'reset.doneBody': 'আপনি এখানে, এই মুহূর্তে আছেন। এই ঢেউ সাধারণত সময়ের সঙ্গে কমে। বসে থাকুন, পারলে একটু পানি খান। উদ্বেগজনক শারীরিক লক্ষণ থাকলে বা অনিরাপদ বোধ করলে প্রথমে 999-এ কল করুন।',
   'reset.next': 'পরেরটি',
   'reset.back': 'পেছনে',
   'reset.skip': 'এই ধাপ বাদ দিন',
@@ -841,7 +846,7 @@ const bn: Partial<Record<StringKey, string>> = {
   'panic.tapCircles':
     'একটি লক্ষ করলেই প্রতিটি বৃত্তে ট্যাপ করুন ({done}/{total})। তাড়া নেই।',
   'panic.wellDone': 'খুব ভালো।',
-  'panic.hereMoment': 'আপনি এখানে, এই মুহূর্তে আছেন। অনুভূতিটা কেটে যাবে।',
+  'panic.hereMoment': 'আপনি এখানে, এই মুহূর্তে আছেন। এই ঢেউ সাধারণত সময়ের সঙ্গে কমে।',
   'panic.doAgain': 'আবার করুন',
   'panic.back': 'পেছনে',
   'panic.next': 'পরেরটি',
@@ -863,11 +868,12 @@ const bn: Partial<Record<StringKey, string>> = {
     'অতিথি মোড: শান্ত করার টুল অ্যাকাউন্ট ছাড়াই কাজ করে। অতিথি হিসেবে যা সংরক্ষণ করবেন তা এই ডিভাইসেই থাকবে।',
   'panic.reachOutTitle': 'এখনই একজন মানুষের সাহায্য দরকার?',
   'panic.reachOutBody':
-    'কারো কাছে পৌঁছাতে অ্যাকাউন্ট লাগবে না। জরুরি সাহায্যের জন্য 999 নম্বরে কল করুন, অথবা ফোনের কন্টাক্ট থেকে বিশ্বস্ত কাউকে কল করুন।',
+    'সরাসরি বিপদে প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা)। কান পেতে রই 09612-119911 প্রতিদিন বিকেল ৩টা–রাত ৩টা খোলা (২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)। সাহায্য চাইতে অ্যাকাউন্ট লাগবে না — অথবা নিচে বিশ্বস্ত কারো কাছে পৌঁছান।',
   'panic.call999': '999 নম্বরে কল করুন (জরুরি)',
   'panic.reachOutBodySignedIn':
-    'সরাসরি বিপদে প্রথমে 999-এ কল করুন। কান পেতে রই 09612-119911 প্রতিদিন বিকেল ৩টা–রাত ৩টা খোলা (২৪ ঘণ্টা নয়)। অথবা নিচে বিশ্বস্ত কারো কাছে পৌঁছান।',
-  'panic.callKaan': 'কান পেতে রই 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা)',
+    'সরাসরি বিপদে প্রথমে 999-এ কল করুন (ফ্রি, ২৪ ঘণ্টা)। কান পেতে রই 09612-119911 প্রতিদিন বিকেল ৩টা–রাত ৩টা খোলা (২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)। অথবা নিচে বিশ্বস্ত কারো কাছে পৌঁছান।',
+  'panic.callKaan':
+    'কান পেতে রই 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)',
   'error.eyebrow': 'কিছু একটা ভুল হয়েছে',
   'error.title': 'অ্যাপে অপ্রত্যাশিত একটি সমস্যা হয়েছে',
   'error.body':
@@ -879,7 +885,7 @@ const bn: Partial<Record<StringKey, string>> = {
     'কাঁধ নামিয়ে দিন, চোয়ালের টান ছেড়ে দিন। ৪ সেকেন্ড ধরে আলতো করে শ্বাস নিন, তারপর ৬ সেকেন্ডে শ্বাস ছেড়ে দিন। চারপাশে দেখতে পাওয়া ৩টি স্থির জিনিসের নাম বলুন। অনিরাপদ বোধ করলে বা শারীরিক লক্ষণ নিয়ে দুশ্চিন্তা হলে 999 নম্বরে কল করুন।',
   'error.call999': '999 নম্বরে কল করুন (জরুরি)',
   'offline.body':
-    'আপনি এখন অফলাইন আছেন। শান্ত জায়গা — শ্বাসের ব্যায়াম, গ্রাউন্ডিং ও মন শান্ত করার খেলা — এখনো কাজ করে। নোট, নিরাপত্তা পরিকল্পনা ও সিঙ্কের জন্য সংযোগ দরকার, তাই অনলাইনে ফিরে না আসা পর্যন্ত লেখা কিছু সংরক্ষিত নাও হতে পারে।',
+    'আপনি এখন অফলাইনে আছেন। শান্ত জায়গা, এই ডিভাইসে থাকা আপনার নিরাপত্তা পরিকল্পনা, শ্বাস-প্রশ্বাস, গ্রাউন্ডিং ও শান্ত গেম এখনও চলবে। সিঙ্কের জন্য সংযোগ দরকার, তাই অনলাইনে ফিরে না আসা পর্যন্ত অ্যাকাউন্টের তথ্য হালনাগাদ নাও হতে পারে।',
   'offline.dismiss': 'অফলাইন বার্তা বন্ধ করুন',
   'footer.navLabel': 'ফুটার',
   'footer.builtWith': '❤️ দিয়ে বানানো —',

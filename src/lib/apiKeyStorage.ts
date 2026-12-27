@@ -27,6 +27,7 @@
  * clear text. A corrupt/undecryptable envelope is left in place (not
  * silently wiped) and reads as "no key" until the user re-enters one.
  */
+import { registerEncryptionKeyReset } from './encryptionKeys';
 import {
   DATA_SCOPE_CHANGED_EVENT,
   alwaysScopedKey,
@@ -119,6 +120,9 @@ function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 let keyPromise: Promise<CryptoKey> | null = null;
+registerEncryptionKeyReset(KEY_ID, () => {
+  keyPromise = null;
+});
 
 function getEncryptionKey(): Promise<CryptoKey> {
   if (!keyPromise) {

@@ -25,6 +25,7 @@ import {
   LoadErrorNotice,
   PageHeader,
   PrimaryButton,
+  CrisisTextBanner,
   SafetyNote,
   Screen,
   SectionTitle,
@@ -94,8 +95,8 @@ const CBT_PROMPT_HELPERS: Partial<
   ],
   balancedResponse: [
     [
-      'This feels intensely uncomfortable right now, not fatal — and it will pass.',
-      'এখন এটি খুব অস্বস্তিকর লাগছে, প্রাণঘাতী নয় — এবং এটি কেটে যাবে।',
+      "This feels intensely uncomfortable right now. I don't have to decide what it means; if symptoms are new, severe, or worrying, I can call 999 or seek urgent care.",
+      'এখন খুব অস্বস্তি লাগছে। এর মানে কী, তা আমাকে এখনই ঠিক করতে হবে না; লক্ষণ নতুন, গুরুতর বা উদ্বেগজনক হলে 999-এ কল করতে বা জরুরি চিকিৎসা নিতে পারি।',
     ],
     [
       'Low energy means I need a smaller step, not that I failed.',
@@ -463,7 +464,7 @@ function ThoughtJournalScope() {
                       setError(null);
                     }}
                     aria-pressed={mode === 'quick'}
-                    className={`min-h-9 rounded-xl px-3 text-xs font-semibold ${
+                    className={`min-h-11 rounded-xl px-3 text-xs font-semibold ${
                       mode === 'quick'
                         ? 'bg-glow-400 text-on-accent'
                         : 'text-mist-500 hover:text-mist-100'
@@ -478,7 +479,7 @@ function ThoughtJournalScope() {
                       setError(null);
                     }}
                     aria-pressed={mode === 'cbt'}
-                    className={`min-h-9 rounded-xl px-3 text-xs font-semibold ${
+                    className={`min-h-11 rounded-xl px-3 text-xs font-semibold ${
                       mode === 'cbt'
                         ? 'bg-glow-400 text-on-accent'
                         : 'text-mist-500 hover:text-mist-100'
@@ -737,6 +738,7 @@ function ThoughtJournalScope() {
                 </div>
               )}
 
+              <CrisisTextBanner text={Object.values(form)} />
               {error && (
                 <p
                   role="alert"
@@ -815,7 +817,7 @@ function ThoughtJournalScope() {
                     type="button"
                     onClick={() => setTypeFilter(f.id)}
                     aria-pressed={typeFilter === f.id}
-                    className={`min-h-10 rounded-full border px-3.5 text-xs font-medium ${
+                    className={`min-h-11 rounded-full border px-3.5 text-xs font-medium ${
                       typeFilter === f.id
                         ? 'border-glow-400/60 bg-glow-500/15 text-glow-300'
                         : 'border-night-700 text-mist-500 hover:text-mist-100'

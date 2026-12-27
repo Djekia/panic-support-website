@@ -84,7 +84,14 @@ import type {
   ThoughtRecord,
 } from '../types';
 import type { ReportPeriod } from '../report/types';
-import { Card, PageHeader, PrimaryButton, Screen, SectionTitle } from './ui';
+import {
+  Card,
+  CrisisTextBanner,
+  PageHeader,
+  PrimaryButton,
+  Screen,
+  SectionTitle,
+} from './ui';
 
 const L = (lang: Lang, en: string, bn: string) => (lang === 'bn' ? bn : en);
 
@@ -399,7 +406,6 @@ function DailyCheckInScope() {
     if (
       mood &&
       (!existing ||
-        existing.mood === null ||
         (mood.updatedAt ?? mood.createdAt) > (existing.updatedAt ?? 0))
     ) {
       next.mood = moodScoreOf(mood);
@@ -527,6 +533,7 @@ function DailyCheckInScope() {
       moodLogs,
       deletedCheckinDates: deletedDates,
       deletedEpisodeIds,
+      wipedAt,
       now: Date.now(),
     });
     if (writes.length === 0) return;
@@ -535,12 +542,18 @@ function DailyCheckInScope() {
       for (const w of writes) {
         try {
           const db = await import('../lib/db');
-          await db.setUserDoc(uid, w.collection, w.id, w.data);
+          // Canonical docs replace exactly so stale linkage/fields
+          // cannot survive a merge; dailyCheckins writes are partial.
+          if (w.collection === 'dailyCheckins') {
+            await db.setUserDoc(uid, w.collection, w.id, w.data);
+          } else {
+            await db.replaceUserDoc(uid, w.collection, w.id, w.data);
+          }
         } catch {
           failed.push({
             collection: w.collection,
             docId: w.id,
-            kind: 'upsert',
+            kind: w.collection === 'dailyCheckins' ? 'upsert' : 'replace',
             data: w.data,
           });
         }
@@ -559,6 +572,7 @@ function DailyCheckInScope() {
     episodesLoading,
     sleepLoading,
     moodLoading,
+    wipedAt,
   ]);
 
   const items = egogramItemsForDate(date);
@@ -609,9 +623,12 @@ function DailyCheckInScope() {
       ops.push({
         collection: 'episodes',
         docId: action.id,
-        kind: action.kind === 'upsert' ? 'upsert' : 'replace',
+        kind: 'replace',
         data: action.episode as unknown as Record<string, unknown>,
       });
+      for (const id of action.alsoDelete ?? []) {
+        ops.push({ collection: 'episodes', docId: id, kind: 'delete' });
+      }
     } else if (action.kind === 'delete') {
       ops.push({ collection: 'episodes', docId: action.id, kind: 'delete' });
     }
@@ -637,13 +654,17 @@ function DailyCheckInScope() {
   // delete orphans linked docs. Ask for a moment instead.
   const canonicalLoading =
     uid !== null && (episodesLoading || sleepLoading || moodLoading);
+  // Planning against a failed (empty) canonical snapshot creates
+  // duplicates/orphans just like planning while loading (P1-9).
+  const canonicalError =
+    uid !== null && Boolean(episodesError || sleepError || moodError);
 
   async function save() {
-    if (canonicalLoading) {
+    if (canonicalLoading || canonicalError) {
       setSavedMsg(
         L(
           lang,
-          'Still loading your saved days — please try saving again in a moment.',
+          'Your saved days could not be loaded fully yet — please check your connection and try saving again in a moment, so nothing is duplicated.',
           'আপনার সংরক্ষিত দিনগুলো এখনো লোড হচ্ছে — একটু পরে আবার সংরক্ষণ করুন।',
         ),
       );
@@ -737,7 +758,7 @@ function DailyCheckInScope() {
         ops.push({
           collection: 'sleepLogs',
           docId: sleepLogId(entry.date),
-          kind: 'upsert',
+          kind: 'replace',
           data: sleepDocFromCheckin(
             entry,
             now,
@@ -746,17 +767,34 @@ function DailyCheckInScope() {
         });
       }
       // Canonical mood: corrections update mood_{date}, never append.
+      // Clearing mood deletes the canonical doc(s) so the cleared
+      // mood cannot resurrect on next open (P1-2).
       const canonicalMood = moodByDate.get(entry.date);
-      if (
-        entry.mood !== null &&
-        (!canonicalMood || moodScoreOf(canonicalMood) !== entry.mood)
-      ) {
+      if (entry.mood === null) {
+        const moodIds = new Set<string>();
+        if (canonicalMood?.id) moodIds.add(canonicalMood.id);
+        if (moodLogs.some((l) => l.id === moodLogId(entry.date))) {
+          moodIds.add(moodLogId(entry.date));
+        }
+        // Only clear when this check-in previously carried a mood or
+        // the canonical doc is check-in-derived: an untouched blank
+        // draft must not delete a dashboard mood for the day.
+        const hadMood =
+          (existing?.mood ?? null) !== null ||
+          canonicalMood?.source === 'checkin' ||
+          canonicalMood?.id === moodLogId(entry.date);
+        if (hadMood) {
+          for (const id of moodIds) {
+            ops.push({ collection: 'moodLogs', docId: id, kind: 'delete' });
+          }
+        }
+      } else if (!canonicalMood || moodScoreOf(canonicalMood) !== entry.mood) {
         const doc = moodDocFromCheckin(entry, now, canonicalMood);
         if (doc) {
           ops.push({
             collection: 'moodLogs',
             docId: moodLogId(entry.date),
-            kind: 'upsert',
+            kind: 'replace',
             data: doc as unknown as Record<string, unknown>,
           });
         }
@@ -767,7 +805,7 @@ function DailyCheckInScope() {
         ops.push({
           collection: 'settings',
           docId: 'deletedCheckins',
-          kind: 'upsert',
+          kind: 'replace',
           data: { dates, updatedAt: now },
         });
       }
@@ -779,7 +817,7 @@ function DailyCheckInScope() {
         ops.push({
           collection: 'settings',
           docId: 'deletedEpisodes',
-          kind: 'upsert',
+          kind: 'replace',
           data: { ids, updatedAt: now },
         });
       }
@@ -806,11 +844,11 @@ function DailyCheckInScope() {
   }
 
   async function deleteEntry() {
-    if (canonicalLoading) {
+    if (canonicalLoading || canonicalError) {
       setSavedMsg(
         L(
           lang,
-          'Still loading your saved days — please try deleting again in a moment.',
+          'Your saved days could not be loaded fully yet — please check your connection and try deleting again in a moment.',
           'আপনার সংরক্ষিত দিনগুলো এখনো লোড হচ্ছে — একটু পরে আবার মুছুন।',
         ),
       );
@@ -838,7 +876,7 @@ function DailyCheckInScope() {
         {
           collection: 'settings',
           docId: 'deletedCheckins',
-          kind: 'upsert',
+          kind: 'replace',
           data: { dates: nextDeleted, updatedAt: now },
         },
       ];
@@ -852,14 +890,22 @@ function DailyCheckInScope() {
       // manual doc is the canonical pick — otherwise the hidden
       // deterministic copy resurfaces as the day's record. Manual
       // records for the day are separate and stay.
-      if (sleepLogs.some((l) => l.id === sleepLogId(date))) {
+      if (
+        sleepLogs.some(
+          (l) => l.id === sleepLogId(date) && l.source !== 'sleep-log',
+        )
+      ) {
         ops.push({
           collection: 'sleepLogs',
           docId: sleepLogId(date),
           kind: 'delete',
         });
       }
-      if (moodLogs.some((l) => l.id === moodLogId(date))) {
+      if (
+        moodLogs.some(
+          (l) => l.id === moodLogId(date) && l.source !== 'dashboard',
+        )
+      ) {
         ops.push({
           collection: 'moodLogs',
           docId: moodLogId(date),
@@ -1734,6 +1780,9 @@ function DailyCheckInScope() {
                 onChange={(e) => patch({ note: e.target.value })}
               />
             </label>
+            <div className="mt-3">
+              <CrisisTextBanner text={draft.note} />
+            </div>
           </Card>
 
           <div className="flex flex-wrap items-center gap-3">

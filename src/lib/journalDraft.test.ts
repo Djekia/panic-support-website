@@ -58,7 +58,7 @@ describe('journal draft encryption', () => {
     expect(JSON.parse(raw as string)).toMatchObject({ v: 1 });
   });
 
-  it('wipe removes every scope draft; logout removes only its own', async () => {
+  it('wipe and logout remove only their own scope draft', async () => {
     localStorage.setItem(journalDraftStorageKey('user-a'), '{"situation":"a"}');
     localStorage.setItem(journalDraftStorageKey('user-b'), '{"situation":"b"}');
     localStorage.setItem(journalDraftStorageKey(null), '{"situation":"g"}');
@@ -70,8 +70,10 @@ describe('journal draft encryption', () => {
     expect(localStorage.getItem(journalDraftStorageKey('user-b'))).toBeTruthy();
 
     await clearLocalData('user-a', { reason: 'wipe' });
-    expect(localStorage.getItem(journalDraftStorageKey('user-b'))).toBeNull();
-    expect(localStorage.getItem(journalDraftStorageKey(null))).toBeNull();
+    // Another scope's unsynced draft is theirs: one account's
+    // delete-all must not destroy it on a shared device.
+    expect(localStorage.getItem(journalDraftStorageKey('user-b'))).toBeTruthy();
+    expect(localStorage.getItem(journalDraftStorageKey(null))).toBeTruthy();
   });
 
   it('export includes the decrypted draft and import re-encrypts it', async () => {

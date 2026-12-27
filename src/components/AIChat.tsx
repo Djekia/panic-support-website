@@ -32,14 +32,21 @@ import {
 } from '../lib/chatProvider';
 import {
   CHAT_PROMPT_VERSION,
-  appendCrisisSafetyBlock,
   buildChatHistory,
   buildKeylessChatRequest,
   buildChatRequest,
   getReplyLimits,
   isCrisisMessage,
+  isPhysicalSymptomMessage,
+  prependSafetyBlocks,
+  replyLanguagePrompt,
+  safetyErrorGuidance,
+  safetyStreamingPlaceholder,
   BASE_SYSTEM_PROMPT as SYSTEM_PROMPT,
 } from '../lib/chatRequest';
+import { faithPromptSuffix } from '../lib/faithChoice';
+import { useIslamicComfort } from '../context/IslamicComfortContext';
+import { asksForScripture, mentionsFaith } from '../lib/offlineGuideText';
 import { ChatStreamError, readChatStream } from '../lib/chatStream';
 import { useSlowReply } from '../hooks/useSlowReply';
 import {
@@ -348,7 +355,7 @@ export function PanicShortcutBar({
   return (
     <div
       data-testid="panic-shortcut-bar"
-      className={`border-t px-1.5 py-1 sm:px-3 sm:py-1.5 ${
+      className={`border-t px-1.5 py-0.5 sm:px-3 sm:py-1.5 ${
         crisisEmphasis
           ? 'border-rosesoft-300/50 bg-rosesoft-300/10'
           : 'border-night-700/70 bg-night-950/60'
@@ -356,7 +363,7 @@ export function PanicShortcutBar({
     >
       <div className="mx-auto w-full max-w-[56rem]">
         {crisisEmphasis && (
-          <p className="mb-1.5 text-[13px] font-semibold text-rosesoft-300">
+          <p className="mb-1 text-[12px] font-semibold leading-snug text-rosesoft-300">
             {tr(
               "You don't have to face this alone — reach a person now:",
               'এটি একা সামলাতে হবে না — এখনই একজন মানুষের কাছে পৌঁছান:',
@@ -381,10 +388,10 @@ export function PanicShortcutBar({
               <a
                 href={`tel:${tel}`}
                 aria-label={tr(`Call ${firstName}`, `${firstName}-কে কল করুন`)}
-                className={`${chip} min-w-0 shrink border-glow-400/40 bg-glow-500/15 text-glow-300 hover:bg-glow-500/25`}
+                className={`${chip} min-w-0 flex-1 basis-0 border-glow-400/40 bg-glow-500/15 text-glow-300 hover:bg-glow-500/25`}
               >
                 <IconPhone className="h-4 w-4 shrink-0" />
-                <span className="truncate">
+                <span className="min-w-0 truncate">
                   {tr(`Call ${firstName}`, `${firstName}-কে কল`)}
                 </span>
               </a>
@@ -407,10 +414,22 @@ export function PanicShortcutBar({
             <button
               type="button"
               onClick={onEmergency ?? onSettings}
-              className={`${chip} min-w-0 shrink border-glow-400/40 bg-glow-500/15 text-glow-300 hover:bg-glow-500/25`}
+              aria-label={
+                onEmergency
+                  ? tr('Reach someone', 'কারো সঙ্গে যোগাযোগ করুন')
+                  : tr('Add emergency contact', 'জরুরি যোগাযোগ যোগ করুন')
+              }
+              className={`${chip} min-w-0 flex-1 basis-0 border-glow-400/40 bg-glow-500/15 text-glow-300 hover:bg-glow-500/25`}
             >
               <IconHeart className="h-4 w-4 shrink-0" />
-              <span className="truncate">
+              {/* Short label on narrow phones so Breathe stays on
+                  screen in Bangla; full label in aria-label above. */}
+              <span className="min-w-0 truncate whitespace-nowrap sm:hidden">
+                {onEmergency
+                  ? tr('Reach someone', 'যোগাযোগ করুন')
+                  : tr('Add contact', 'যোগাযোগ যোগ করুন')}
+              </span>
+              <span className="hidden min-w-0 truncate sm:inline">
                 {onEmergency
                   ? tr('Reach someone', 'কারো সঙ্গে যোগাযোগ করুন')
                   : tr('Add emergency contact', 'জরুরি যোগাযোগ যোগ করুন')}
@@ -427,10 +446,10 @@ export function PanicShortcutBar({
             aria-expanded={breathingOpen}
             aria-label={tr('Breathe & ground', 'শ্বাস ও গ্রাউন্ডিং')}
             title={tr('Breathe & ground', 'শ্বাস ও গ্রাউন্ডিং')}
-            className={`${chip} ml-auto min-w-0 shrink border-night-600 bg-night-900 text-mist-100 hover:bg-night-800`}
+            className={`${chip} shrink-0 whitespace-nowrap border-night-600 bg-night-900 text-mist-100 hover:bg-night-800`}
           >
             <IconGround className="h-4 w-4 shrink-0" />
-            <span className="truncate sm:hidden">{tr('Breathe', 'শ্বাস')}</span>
+            <span className="min-w-0 truncate whitespace-nowrap sm:hidden">{tr('Breathe', 'শ্বাস')}</span>
             <span className="hidden sm:inline">
               {tr('Breathe & ground', 'শ্বাস ও গ্রাউন্ডিং')}
             </span>
@@ -466,8 +485,8 @@ export function PanicShortcutBar({
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-mist-300">
               {tr(
-                'Drop your shoulders. Name 5 things you can see, 4 you can feel, 3 you can hear. This wave will pass.',
-                'কাঁধ নামিয়ে দিন। দেখতে পাওয়া 5টি, অনুভব করা 4টি, শুনতে পাওয়া 3টি জিনিসের নাম বলুন। এই ঢেউ কেটে যাবে।',
+                'Drop your shoulders. Name 5 things you can see, 4 you can feel, 3 you can hear. This wave usually eases with time.',
+                'কাঁধ নামিয়ে দিন। দেখতে পাওয়া 5টি, অনুভব করা 4টি, শুনতে পাওয়া 3টি জিনিসের নাম বলুন। এই ঢেউ সাধারণত সময়ের সঙ্গে কমে।',
               )}
               {cycles > 0 &&
                 ` ${tr(
@@ -585,7 +604,7 @@ const ChatMessageBubble = memo(function ChatMessageBubble({
                 <button
                   type="button"
                   onClick={() => onSpeakToggle(m)}
-                  className="inline-flex min-h-11 items-center gap-1 px-2 text-[13px] font-medium text-glow-300 hover:text-glow-400"
+                  className="inline-flex min-h-11 items-center gap-1 px-2 text-[13px] font-medium text-glow-300 hover:underline"
                   aria-label={
                     isSpeaking
                       ? tr('Stop spoken reply', 'বলা উত্তর থামান')
@@ -644,6 +663,7 @@ export default function AIChat({
 }) {
   const { user } = useAuth();
   const { t, tr, language } = useLanguage();
+  const { faithChoice } = useIslamicComfort();
   const uid = user?.uid ?? null;
   const {
     items: messages,
@@ -686,6 +706,9 @@ export default function AIChat({
   const [pendingUserText, setPendingUserText] = useState('');
   // The reply so far while it streams in; only the finished reply is saved.
   const [streamedText, setStreamedText] = useState('');
+  // Canonical safety block shown while a crisis/physical reply is
+  // pending; raw streamed model text is never shown for those turns.
+  const [pendingSafetyText, setPendingSafetyText] = useState('');
   const streamRafRef = useRef<number | null>(null);
   const streamPendingRef = useRef('');
   const [error, setError] = useState('');
@@ -1008,11 +1031,13 @@ export default function AIChat({
         ? window.speechSynthesis.getVoices()
         : [];
     const voice = pickVoice(voices, voiceLang);
-    if (language === 'bn' && voices.length > 0 && !voice) {
+    if (language === 'bn' && !voice) {
+      // Refuse rather than read Bangla in the wrong voice, including
+      // when the voice list has not loaded yet (empty list).
       setVoiceNotice(
         tr(
-          'No Bangla voice was found on this device, so Bangla replies may sound unclear. You can add a Bangla voice in your device speech settings.',
-          'এই ডিভাইসে কোনো বাংলা ভয়েস পাওয়া যায়নি, তাই বাংলা উত্তর অস্পষ্ট শোনাতে পারে। ডিভাইসের স্পিচ সেটিংস থেকে বাংলা ভয়েস যোগ করতে পারেন।',
+          "No Bangla voice is available on this device, so replies won't be read aloud in the wrong voice. You can still read them on screen.",
+          'এই ডিভাইসে কোনো বাংলা কণ্ঠ পাওয়া যাচ্ছে না, তাই ভুল কণ্ঠে উত্তর পড়ে শোনানো হবে না। স্ক্রিনে পড়তে পারবেন।',
         ),
       );
     } else if (voice) {
@@ -1025,6 +1050,7 @@ export default function AIChat({
     (text: string, id: string) => {
       if (!speechSupported) return;
       const voice = checkVoice();
+      if (language === 'bn' && !voice) return;
       // One utterance per sentence, so the first is heard right away. The
       // browser plays them in order, and cancel() (stop, a new message, or
       // leaving chat) drops the rest of the queue.
@@ -1037,7 +1063,7 @@ export default function AIChat({
       );
       setSpeakingId(queued > 0 ? id : null);
     },
-    [checkVoice, speechSupported, voiceLang],
+    [checkVoice, language, speechSupported, voiceLang],
   );
 
   const speakToggle = useCallback(
@@ -1071,8 +1097,7 @@ export default function AIChat({
     setError('');
     stopSpeaking();
     const recognition = new Ctor();
-    recognition.lang =
-      language === 'bn' ? 'bn-BD' : navigator.language || 'en-US';
+    recognition.lang = language === 'bn' ? 'bn-BD' : 'en-US';
     recognition.interimResults = true;
     recognition.continuous = false;
     voiceBaseRef.current = input.trim();
@@ -1141,12 +1166,34 @@ export default function AIChat({
       ? resolveKeylessModel(overrideKeylessId, liveExtraModels)
       : activeKeyless;
     const key = getStoredKey();
+    // Previous user turn, for short crisis follow-ups ("yes, tonight").
+    const userTexts = sortedMessages
+      .filter((m) => m.role === 'user')
+      .map((m) => m.content);
+    const previousUserText =
+      opts?.skipUserRecord && userTexts[userTexts.length - 1] === text
+        ? (userTexts[userTexts.length - 2] ?? null)
+        : (userTexts[userTexts.length - 1] ?? null);
+    const safetyPlaceholder = safetyStreamingPlaceholder(
+      text,
+      language,
+      previousUserText,
+    );
+    const errorGuidance = safetyErrorGuidance(
+      text,
+      language,
+      previousUserText,
+    );
+    const withSafetyError = (message: string) =>
+      errorGuidance ? `${message}\n\n${errorGuidance}` : message;
 
     if (provider === 'own-key' && !key) {
       setError(
-        tr(
-          'Add your OpenRouter API key in Settings first, or switch to Keyless AI.',
-          'আগে সেটিংসে আপনার OpenRouter API কী যোগ করুন, অথবা Keyless AI-তে যান।',
+        withSafetyError(
+          tr(
+            'Add your OpenRouter API key in Settings first, or switch to Keyless AI.',
+            'আগে সেটিংসে আপনার OpenRouter API কী যোগ করুন, অথবা Keyless AI-তে যান।',
+          ),
         ),
       );
       restoreDraft();
@@ -1158,9 +1205,11 @@ export default function AIChat({
       text.length > 8000
     ) {
       setError(
-        tr(
-          'That message is too long for free Keyless AI. Shorten it, use Offline CBT Guide, or switch to your own API key.',
-          'এই বার্তাটি ফ্রি Keyless AI-এর জন্য অনেক লম্বা। ছোট করুন, Offline CBT Guide ব্যবহার করুন, অথবা নিজের API কীতে যান।',
+        withSafetyError(
+          tr(
+            'That message is too long for free Keyless AI. Shorten it, use Offline CBT Guide, or switch to your own API key.',
+            'এই বার্তাটি ফ্রি Keyless AI-এর জন্য অনেক লম্বা। ছোট করুন, Offline CBT Guide ব্যবহার করুন, অথবা নিজের API কীতে যান।',
+          ),
         ),
       );
       restoreDraft();
@@ -1177,9 +1226,11 @@ export default function AIChat({
       } catch (e) {
         if (e instanceof RateLimitError) {
           setError(
-            tr(
-              `${e.message} The Offline CBT Guide below replies instantly with no limit.`,
-              `একটু ধীরে করুন। প্রায় ${e.retryAfterSeconds} সেকেন্ড অপেক্ষা করে আবার চেষ্টা করুন। নিচের Offline CBT Guide সঙ্গে সঙ্গে উত্তর দেয়, কোনো সীমা ছাড়াই।`,
+            withSafetyError(
+              tr(
+                `${e.message} The Offline CBT Guide below replies instantly with no limit.`,
+                `একটু ধীরে করুন। প্রায় ${e.retryAfterSeconds} সেকেন্ড অপেক্ষা করে আবার চেষ্টা করুন। নিচের Offline CBT Guide সঙ্গে সঙ্গে উত্তর দেয়, কোনো সীমা ছাড়াই।`,
+              ),
             ),
           );
           restoreDraft();
@@ -1198,6 +1249,7 @@ export default function AIChat({
     // A new message ends any reply that is still being read aloud.
     stopSpeaking();
     setSending(true);
+    setPendingSafetyText(safetyPlaceholder);
     setPendingUserText(opts?.skipUserRecord ? '' : text);
     setInput('');
     setShowPrompts(false);
@@ -1220,6 +1272,7 @@ export default function AIChat({
           history: sortedMessages,
           language,
           regenerate: opts?.skipUserRecord,
+          faithChoice,
         });
 
       if (provider === 'keyless' && chosenOption.backend === 'local') {
@@ -1243,24 +1296,35 @@ export default function AIChat({
           ),
         );
       } else {
+        // Same prompt suffix and token cap for every attempt, so the
+        // voice-mode shortening and crisis full-guidance rules hold no
+        // matter which model ends up answering. Reply language follows
+        // the UI; the faith suffix is appended only when the user's own
+        // message raises faith/scripture, so the stored choice is not
+        // sent to a provider on ordinary turns.
+        const { promptSuffix, maxTokens } = getReplyLimits(
+          speakReplies,
+          text,
+          previousUserText,
+        );
+        const faithSuffix =
+          mentionsFaith(text) || asksForScripture(text)
+            ? faithPromptSuffix(faithChoice)
+            : '';
+        const systemPrompt =
+          SYSTEM_PROMPT +
+          replyLanguagePrompt(language) +
+          faithSuffix +
+          promptSuffix +
+          `\n\n[prompt-version: ${CHAT_PROMPT_VERSION}]`;
         const history = buildChatHistory(
           sortedMessages,
           text,
           provider,
-          SYSTEM_PROMPT.length,
+          systemPrompt.length,
         );
-        // Same prompt suffix and token cap for every attempt, so the
-        // voice-mode shortening and crisis full-guidance rules hold no
-        // matter which model ends up answering.
-        const { promptSuffix, maxTokens } = getReplyLimits(speakReplies, text);
         const apiMessages: ApiMsg[] = [
-          {
-            role: 'system',
-            content:
-              SYSTEM_PROMPT +
-              promptSuffix +
-              `\n\n[prompt-version: ${CHAT_PROMPT_VERSION}]`,
-          },
+          { role: 'system', content: systemPrompt },
           ...history,
         ];
 
@@ -1348,6 +1412,9 @@ export default function AIChat({
               const streamed = await readChatStream(res.body, {
                 signal: controller.signal,
                 onText: (soFar) => {
+                  // Crisis/physical turn: never render raw streamed
+                  // model text; the canonical block is already shown.
+                  if (safetyPlaceholder) return;
                   // Coalesce per-chunk updates to one render per frame so
                   // a fast stream cannot re-render the screen per token.
                   streamPendingRef.current = soFar.slice(0, 12000);
@@ -1557,11 +1624,11 @@ export default function AIChat({
         }
       }
 
-      // Deterministic crisis guard (F15): on a crisis-adjacent turn the
-      // reply always ends with the app's own 999 + Kaan Pete Roi block,
-      // whatever the model returned. Complementary to the crisis
-      // prompt suffix — this one cannot be talked out of existing.
-      reply = appendCrisisSafetyBlock(reply, text, language);
+      // Deterministic safety guard: on a crisis/physical/follow-up
+      // turn the canonical 999-first block(s) are always prepended,
+      // whatever the model returned — model text containing both
+      // numbers can no longer suppress them.
+      reply = prependSafetyBlocks(reply, text, language, previousUserText);
       receivedReply = reply;
       setStreamedText((shown) => (shown ? reply : ''));
       if (!uid) {
@@ -1631,12 +1698,14 @@ export default function AIChat({
         setInput(text);
         setFailedDraft(text);
         setError(
-          e instanceof Error
-            ? e.message
-            : tr(
-                'Could not reach the AI service right now. Please try again.',
-                'এখন AI সেবায় পৌঁছানো যাচ্ছে না। আবার চেষ্টা করুন।',
-              ),
+          withSafetyError(
+            e instanceof Error
+              ? e.message
+              : tr(
+                  'Could not reach the AI service right now. Please try again.',
+                  'এখন AI সেবায় পৌঁছানো যাচ্ছে না। আবার চেষ্টা করুন।',
+                ),
+          ),
         );
       }
     } finally {
@@ -1647,6 +1716,7 @@ export default function AIChat({
       inflightRef.current = null;
       setSending(false);
       setPendingUserText('');
+      setPendingSafetyText('');
       setStreamedText('');
       const next = superseded ? supersedeRef.current : null;
       supersedeRef.current = null;
@@ -1711,7 +1781,9 @@ export default function AIChat({
   );
   const hiddenCount = sortedMessages.length - renderedMessages.length;
   const crisisEmphasis = [input, pendingUserText, lastUserText ?? ''].some(
-    (text) => text.trim().length > 0 && isCrisisMessage(text),
+    (text) =>
+      text.trim().length > 0 &&
+      (isCrisisMessage(text) || isPhysicalSymptomMessage(text)),
   );
 
   // The saved message can appear before the save resolves; don't show it twice.
@@ -1788,7 +1860,7 @@ export default function AIChat({
   // mobile), so banners above main shrink the chat instead of pushing its
   // bottom — and the side rail — below the fold.
   return (
-    <Screen className="flex h-full min-h-0 flex-col !max-w-[1680px] !px-1.5 !pt-1 !pb-1 sm:!px-4 sm:!pt-2 sm:!pb-2 lg:!px-5 lg:!pt-3 lg:!pb-3">
+    <Screen className="flex h-full min-h-0 flex-col !max-w-[1680px] !px-1.5 !pt-0.5 !pb-0.5 sm:!px-4 sm:!pt-2 sm:!pb-2 lg:!px-5 lg:!pt-3 lg:!pb-3">
       {/* One visible title only: the app header already says "Chat", so the
           screen heading stays for screen readers without eating phone
           space. Clear / info / support-panel live in the slim toolbar. */}
@@ -1809,7 +1881,7 @@ export default function AIChat({
               the Info button (1 tap, copy unchanged) instead of an
               always-open card crowding out the conversation. */}
           <div
-            className="relative z-20 border-b border-night-700/70 px-1.5 py-1 sm:px-3 sm:py-1.5"
+            className="relative z-20 border-b border-night-700/70 px-1.5 py-0.5 sm:px-3 sm:py-1.5"
             onKeyDown={(e) => {
               if (e.key === 'Escape' && showChatInfo) {
                 setShowChatInfo(false);
@@ -1819,7 +1891,7 @@ export default function AIChat({
           >
             <div className="mx-auto flex w-full max-w-[56rem] flex-wrap items-center gap-1.5">
               <div
-                className="inline-flex shrink-0 rounded-full border border-night-700 bg-night-950/60 p-0.5"
+                className="inline-flex shrink-0 rounded-full border border-night-700 bg-night-950/60 p-0"
                 role="group"
                 aria-label={tr('Choose AI provider', 'AI প্রোভাইডার বেছে নিন')}
               >
@@ -2140,7 +2212,18 @@ export default function AIChat({
                   </div>
                 )}
 
-                {sending && streamedText && !replySaved && (
+                {sending && pendingSafetyText && (
+                  <div
+                    className="flex justify-start"
+                    data-testid="safety-streaming-reply"
+                  >
+                    <div className="max-w-[94%] sm:max-w-[82%] lg:max-w-[44rem] rounded-3xl rounded-bl-lg border border-night-700/60 bg-night-900/70 px-4 py-3 text-sm leading-relaxed whitespace-pre-line wrap-anywhere text-mist-100">
+                      {pendingSafetyText}
+                    </div>
+                  </div>
+                )}
+
+                {sending && !pendingSafetyText && streamedText && !replySaved && (
                   <div
                     className="flex justify-start"
                     data-testid="streaming-reply"
@@ -2157,7 +2240,7 @@ export default function AIChat({
                   </div>
                 )}
 
-                {sending && !streamedText && (
+                {sending && !pendingSafetyText && !streamedText && (
                   <div className="flex justify-start">
                     <div className="flex items-center gap-2.5 rounded-3xl rounded-bl-lg border border-night-700/60 bg-night-900/70 px-4 py-3 text-sm text-mist-500">
                       <TypingIndicator />
@@ -2237,7 +2320,7 @@ export default function AIChat({
                     <div className="flex justify-start">
                       <div className="max-w-[94%] sm:max-w-[82%] lg:max-w-[44rem]">
                         <SlowReplyNotice
-                          writing={Boolean(streamedText)}
+                          writing={Boolean(streamedText && !pendingSafetyText)}
                           {...(provider === 'keyless'
                             ? {
                                 onRetry:
@@ -2327,7 +2410,7 @@ export default function AIChat({
               role="alert"
               className="mx-2 mb-2 w-[calc(100%-1rem)] max-w-[56rem] self-center rounded-2xl border border-rosesoft-300/30 bg-rosesoft-300/10 px-3.5 py-2.5 text-[13px] text-rosesoft-300 sm:mx-3"
             >
-              <p className="leading-relaxed">{error}</p>
+              <p className="leading-relaxed whitespace-pre-line">{error}</p>
               {provider === 'own-key' && failedDraft && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
@@ -2365,7 +2448,7 @@ export default function AIChat({
               is already named in the toolbar selector). Status that used
               to sit in the caption is announced via a polite live region,
               and the character count appears only near the keyless limit. */}
-          <div className="rounded-b-3xl border-t border-night-700/70 bg-night-950/75 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:p-2.5">
+          <div className="rounded-b-3xl border-t border-night-700/70 bg-night-950/75 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:p-2.5">
             <div className="mx-auto flex w-full max-w-[56rem] min-w-0 items-end gap-1.5">
               <button
                 type="button"

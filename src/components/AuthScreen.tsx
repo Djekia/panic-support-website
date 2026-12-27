@@ -92,13 +92,13 @@ export default function AuthScreen({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-3.75rem)] flex flex-col items-center justify-center px-5 py-12">
+    <div className="min-h-[calc(100dvh-3.75rem)] flex flex-col items-center justify-center px-5 py-6 sm:py-12">
       <div className="w-full max-w-sm rise-in">
-        <div className="text-center mb-9">
-          <div className="flex justify-center mb-5">
+        <div className="text-center mb-5">
+          <div className="flex justify-center mb-3">
             <LogoMark size="lg" />
           </div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-glow-400 mb-2 font-medium">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-glow-300 mb-2 font-medium">
             {t('auth.tagline')}
           </p>
           <h1 className="font-display text-3xl text-mist-50 font-medium">
@@ -108,6 +108,37 @@ export default function AuthScreen({
             {t('auth.subtitle')}
           </p>
         </div>
+
+        {onGuestHelp && (
+          <button
+            type="button"
+            onClick={onGuestHelp}
+            className="mb-3 w-full rounded-2xl border border-glow-400/30 bg-glow-400/10 px-4 py-3.5 text-sm font-medium text-glow-300 transition hover:bg-glow-400/20"
+          >
+            {t('auth.guestHelp')}
+          </button>
+        )}
+
+        {onContinueAsGuest && (
+          <>
+            <button
+              type="button"
+              onClick={onContinueAsGuest}
+              className="mb-2 w-full rounded-2xl border border-night-700/70 bg-night-900/60 px-4 py-3.5 text-sm font-medium text-mist-100 transition hover:bg-night-850"
+            >
+              {tr(
+                'Continue as guest — no account needed',
+                'অতিথি হিসেবে চালিয়ে যান — অ্যাকাউন্ট লাগবে না',
+              )}
+            </button>
+            <p className="mb-5 text-center text-xs leading-relaxed text-mist-500">
+              {tr(
+                'As a guest you can use Panic Mode, breathing and grounding, calm games, helplines and hospitals, learning, chat, check-ins, your own contacts and basic settings. Anything you save stays on this device.',
+                'অতিথি হিসেবে Panic Mode, শ্বাস-প্রশ্বাস ও গ্রাউন্ডিং, শান্ত করার খেলা, হেল্পলাইন ও হাসপাতাল, শেখা, চ্যাট, চেক-ইন, নিজের কন্টাক্ট এবং সাধারণ সেটিংস ব্যবহার করতে পারবেন। যা সংরক্ষণ করবেন তা এই ডিভাইসেই থাকবে।',
+              )}
+            </p>
+          </>
+        )}
 
         <Card className="bg-glow-500/5">
           <h2 className="font-display text-xl text-mist-50 mb-5">{titles[mode]}</h2>
@@ -119,7 +150,7 @@ export default function AuthScreen({
               <p>{startupError}</p>
               <button
                 type="button"
-                className="underline underline-offset-2 mt-2"
+                className="inline-flex min-h-11 items-center underline underline-offset-2"
                 onClick={() => window.location.reload()}
               >
                 {t('auth.reload')}
@@ -169,7 +200,7 @@ export default function AuthScreen({
                     aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute inset-y-0 right-1 rounded-lg px-2.5 text-xs font-medium text-mist-500 hover:text-glow-300"
+                    className="absolute inset-y-0 right-1 min-w-11 rounded-lg px-2.5 text-xs font-medium text-mist-500 hover:text-glow-300"
                   >
                     {showPassword ? t('auth.hide') : t('auth.show')}
                   </button>
@@ -223,6 +254,14 @@ export default function AuthScreen({
                     : t('auth.sendReset')}
             </PrimaryButton>
           </form>
+          {mode !== 'reset' && (
+            <p className="mt-3 text-xs leading-relaxed text-mist-500">
+              {tr(
+                'When you sign in, your name, email, sign-in provider and join date are saved to a member directory only the app owner (admin) can see — never moderators, and never your journal, check-ins or other private data. Synced data is protected by Firebase rules and encryption in transit/at rest, but it is not end-to-end encrypted: the project owner with Firebase console access could technically access it, and does not.',
+                'সাইন ইন করলে আপনার নাম, ইমেইল, সাইন-ইন প্রোভাইডার ও যোগ দেওয়ার তারিখ একটি মেম্বার ডিরেক্টরিতে সংরক্ষিত হয়, যা শুধু অ্যাপের মালিক (অ্যাডমিন) দেখতে পারেন — মডারেটররা কখনো নয়, আর আপনার জার্নাল, চেক-ইন বা অন্য প্রাইভেট ডেটা কখনোই নয়। সিঙ্ক করা ডেটা Firebase-এর নিয়ম ও যাতায়াত/সংরক্ষণে এনক্রিপশন দিয়ে সুরক্ষিত, কিন্তু এটি এন্ড-টু-এন্ড এনক্রিপ্টেড নয়: Firebase কনসোলে প্রবেশাধিকার থাকা প্রজেক্ট মালিক কারিগরিভাবে এটি দেখতে পারতেন, কিন্তু দেখেন না।',
+              )}
+            </p>
+          )}
 
           {mode !== 'reset' && (
             <button
@@ -239,13 +278,13 @@ export default function AuthScreen({
             {mode === 'signin' && (
               <>
                 <button
-                  className="text-glow-300 block w-full"
+                  className="text-glow-300 flex min-h-11 w-full items-center justify-center"
                   onClick={() => changeMode('signup')}
                 >
                   {t('auth.newHere')}
                 </button>
                 <button
-                  className="text-mist-500 hover:text-mist-300 block w-full"
+                  className="text-mist-500 hover:text-mist-300 flex min-h-11 w-full items-center justify-center"
                   onClick={() => changeMode('reset')}
                 >
                   {t('auth.forgot')}
@@ -254,7 +293,7 @@ export default function AuthScreen({
             )}
             {mode !== 'signin' && (
               <button
-                className="text-glow-300 block w-full"
+                className="text-glow-300 flex min-h-11 w-full items-center justify-center"
                 onClick={() => changeMode('signin')}
               >
                 {t('auth.backToSignIn')}
@@ -263,42 +302,11 @@ export default function AuthScreen({
           </div>
         </Card>
 
-        {onGuestHelp && (
-          <button
-            type="button"
-            onClick={onGuestHelp}
-            className="mt-5 w-full rounded-2xl border border-glow-400/30 bg-glow-400/10 px-4 py-3.5 text-sm font-medium text-glow-300 transition hover:bg-glow-400/20"
-          >
-            {t('auth.guestHelp')}
-          </button>
-        )}
-
-        {onContinueAsGuest && (
-          <>
-            <button
-              type="button"
-              onClick={onContinueAsGuest}
-              className="mt-3 w-full rounded-2xl border border-night-700/70 bg-night-900/60 px-4 py-3.5 text-sm font-medium text-mist-100 transition hover:bg-night-850"
-            >
-              {tr(
-                'Continue as guest — no account needed',
-                'অতিথি হিসেবে চালিয়ে যান — অ্যাকাউন্ট লাগবে না',
-              )}
-            </button>
-            <p className="mt-2 text-center text-xs leading-relaxed text-mist-500">
-              {tr(
-                'As a guest you can use Panic Mode, breathing and grounding, calm games, helplines and hospitals, learning, chat, check-ins, your own contacts and basic settings. Anything you save stays on this device.',
-                'অতিথি হিসেবে Panic Mode, শ্বাস-প্রশ্বাস ও গ্রাউন্ডিং, শান্ত করার খেলা, হেল্পলাইন ও হাসপাতাল, শেখা, চ্যাট, চেক-ইন, নিজের কন্টাক্ট এবং সাধারণ সেটিংস ব্যবহার করতে পারবেন। যা সংরক্ষণ করবেন তা এই ডিভাইসেই থাকবে।',
-              )}
-            </p>
-          </>
-        )}
-
         {onBackToGuest && (
           <button
             type="button"
             onClick={onBackToGuest}
-            className="mt-3 w-full rounded-2xl px-4 py-2 text-sm font-medium text-mist-500 transition hover:text-mist-100"
+            className="mt-3 min-h-11 w-full rounded-2xl px-4 py-2 text-sm font-medium text-mist-500 transition hover:text-mist-100"
           >
             {tr('Back to guest mode', 'অতিথি মোডে ফিরুন')}
           </button>

@@ -125,6 +125,11 @@ const LOCAL_STORE_LABELS: Record<string, [string, string]> = {
   routineItems: ['routine items', 'রুটিন তালিকা'],
   routineLog: ['routine log', 'রুটিন লগ'],
   toolbox: ['toolbox', 'টুলবক্স'],
+  faithChoice: ['faith choice', 'বিশ্বাসের পছন্দ'],
+  backupTooLargeToRestore: [
+    'a backup this large cannot be restored by the app yet — please keep this file safe and contact support before deleting anything',
+    'এত বড় ব্যাকআপ অ্যাপ এখনো ফিরিয়ে আনতে পারে না — ফাইলটি নিরাপদে রাখুন এবং কিছু মোছার আগে সহায়তায় যোগাযোগ করুন',
+  ],
 };
 
 interface ImportPreviewState {
@@ -1021,14 +1026,22 @@ export default function Settings({
   };
 
   const currentPlan = (): SafetyPlanFields => ({ steps, contacts, emergency });
+  // Print/copy include trusted people's numbers by default so the
+  // offline plan actually works; explicit toggle to leave them out.
+  const [includePlanContacts, setIncludePlanContacts] = useState(true);
+  const planExportOptions = () => ({
+    contacts: trustedList.map((c) => ({
+      name: c.name,
+      relation: c.relation,
+      phone: c.phone,
+      email: c.email,
+    })),
+    includeContacts: includePlanContacts,
+  });
 
   const printPlan = () => {
     setPlanMsg('');
     setPlanError('');
-    if (isSafetyPlanEmpty(currentPlan())) {
-      setPlanError(tr('Add something to your safety plan first, then print it.', 'প্রথমে নিরাপত্তা পরিকল্পনায় কিছু যোগ করুন, তারপর ছাপুন।'));
-      return;
-    }
     const win = window.open('', '_blank', 'width=860,height=900');
     if (!win) {
       setPlanError(tr('Your browser blocked the print window. Allow pop-ups for this site and try again.', 'আপনার ব্রাউজার ছাপার উইন্ডো আটকে দিয়েছে। এই সাইটের জন্য পপ-আপ অনুমতি দিয়ে আবার চেষ্টা করুন।'));
@@ -1039,7 +1052,7 @@ export default function Settings({
       { year: 'numeric', month: 'long', day: 'numeric' },
     );
     win.document.write(
-      buildSafetyPlanPrintHtml(currentPlan(), dateStr, language),
+      buildSafetyPlanPrintHtml(currentPlan(), dateStr, language, planExportOptions()),
     );
     win.document.close();
     win.opener = null;
@@ -1051,18 +1064,14 @@ export default function Settings({
   const copyPlan = async () => {
     setPlanMsg('');
     setPlanError('');
-    if (isSafetyPlanEmpty(currentPlan())) {
-      setPlanError(tr('Add something to your safety plan first, then copy it.', 'প্রথমে নিরাপত্তা পরিকল্পনায় কিছু যোগ করুন, তারপর কপি করুন।'));
-      return;
-    }
     const copied = await copyTextToClipboard(
-      buildSafetyPlanText(currentPlan(), language),
+      buildSafetyPlanText(currentPlan(), language, planExportOptions()),
     );
     if (copied) {
       setPlanMsg(tr('Safety plan copied as text.', 'নিরাপত্তা পরিকল্পনা টেক্সট হিসেবে কপি হয়েছে।'));
       window.setTimeout(() => setPlanMsg(''), 3000);
     } else {
-      setPlanError(tr('Could not copy automatically. Select the text above and copy it manually.', 'নিজে থেকে কপি করা যায়নি। উপরের টেক্সট বেছে নিয়ে নিজে কপি করুন।'));
+      setPlanError(tr('Could not copy automatically. Use Print instead, or copy the crisis numbers above by hand: 999 first; Kaan Pete Roi 09612-119911 (daily 3pm–3am, not 24/7; normal call charge may apply).', 'নিজে থেকে কপি করা যায়নি। প্রিন্ট ব্যবহার করুন, অথবা ওপরের জরুরি নম্বরগুলো হাতে লিখে নিন: প্রথমে 999; কান পেতে রই 09612-119911 (প্রতিদিন বিকেল ৩টা–রাত ৩টা, ২৪ ঘণ্টা নয়; সাধারণ কল চার্জ লাগতে পারে)।'));
     }
   };
 
@@ -1171,8 +1180,17 @@ export default function Settings({
       const validated = validateBackup(parsed);
       setImportPreview({
         data: parsed,
+        // Preview only what import will actually attempt: the
+        // synced-key and tombstone settings docs are never imported.
         counts: Object.fromEntries(
-          Object.entries(validated.firestore).map(([k, v]) => [k, v.length]),
+          Object.entries(validated.firestore).map(([k, v]) => [
+            k,
+            k === 'settings'
+              ? v.filter(
+                  (r) => r.id !== 'openrouter' && r.id !== 'dataTombstones',
+                ).length
+              : v.length,
+          ]),
         ),
         localStores: Object.keys(validated.local),
       });
@@ -1186,6 +1204,7 @@ export default function Settings({
   const runImport = async (
     data: unknown,
     allowResurrectDeleted: boolean,
+    onlyResurrectDeleted = false,
   ): Promise<boolean> => {
     // Guests restore on-device data only; account records in a
     // backup are not restored without signing in (preview says so).
@@ -1196,6 +1215,7 @@ export default function Settings({
     try {
       const result = await importUserDataV2(forUid, data, {
         allowResurrectDeleted,
+        onlyResurrectDeleted,
       });
       if (uidRef.current !== forUid) return true;
       const total = Object.values(result.counts).reduce((a, b) => a + b, 0);
@@ -1222,6 +1242,14 @@ export default function Settings({
           tr(
             'No on-device guest data was in that backup, so nothing was restored. Account records in a backup need sign-in to restore.',
             'ওই ব্যাকআপে ডিভাইসের অতিথি ডেটা ছিল না, তাই কিছুই ফিরিয়ে আনা হয়নি। ব্যাকআপের অ্যাকাউন্ট রেকর্ড ফিরিয়ে আনতে সাইন ইন লাগবে।',
+          ),
+        );
+      }
+      if (result.skippedNewer > 0) {
+        parts.push(
+          tr(
+            `${result.skippedNewer} record${result.skippedNewer === 1 ? '' : 's'} in this backup ${result.skippedNewer === 1 ? 'was' : 'were'} older than your current data and ${result.skippedNewer === 1 ? 'was' : 'were'} kept as-is.`,
+            `এই ব্যাকআপের ${result.skippedNewer}টি রেকর্ড আপনার বর্তমান ডেটার চেয়ে পুরোনো ছিল, তাই সেগুলো আগের মতোই রাখা হয়েছে।`,
           ),
         );
       }
@@ -1293,7 +1321,8 @@ export default function Settings({
 
   const restoreDeletedAnyway = async () => {
     if (!pendingResurrect) return;
-    await runImport(pendingResurrect.data, true);
+    // Only the skipped-deleted subset, never the whole stale backup.
+    await runImport(pendingResurrect.data, true, true);
   };
 
   const doDeleteAccount = async () => {
@@ -1462,7 +1491,7 @@ export default function Settings({
     // widths so it does not float in empty space on wide screens.
     <Screen className="!max-w-4xl xl:!max-w-5xl 2xl:!max-w-7xl">
       <PageHeader
-        kicker={tr('Account', 'অ্যাকাউন্ট')}
+        kicker={uid ? tr('Account', 'অ্যাকাউন্ট') : tr('Guest · This device', 'অতিথি · এই ডিভাইস')}
         title={tr('Settings', 'সেটিংস')}
       />
 
@@ -1887,7 +1916,7 @@ export default function Settings({
                           type="button"
                           onClick={() => startEditContact(c)}
                           aria-label={tr(`Edit trusted contact ${c.name}`, `বিশ্বস্ত যোগাযোগ সম্পাদনা করুন: ${c.name}`)}
-                          className="min-h-9 rounded-lg px-2 text-xs font-medium text-glow-300 hover:bg-glow-500/10"
+                          className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-glow-300 hover:bg-glow-500/10"
                         >
                           {tr('Edit', 'সম্পাদনা করুন')}
                         </button>
@@ -1895,7 +1924,7 @@ export default function Settings({
                           type="button"
                           onClick={() => void removeTrustedContact(c.id)}
                           aria-label={tr(`Remove trusted contact ${c.name}`, `বিশ্বস্ত যোগাযোগ সরান: ${c.name}`)}
-                          className="min-h-9 rounded-lg px-2 text-xs font-medium text-rosesoft-300 hover:bg-rosesoft-300/10"
+                          className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-rosesoft-300 hover:bg-rosesoft-300/10"
                         >
                           {tr('Remove', 'সরান')}
                         </button>
@@ -1922,7 +1951,7 @@ export default function Settings({
                   <button
                     type="button"
                     onClick={resetContactForm}
-                    className="text-xs text-mist-400 underline hover:text-mist-100"
+                    className="inline-flex min-h-11 items-center text-xs text-mist-400 underline hover:text-mist-100"
                   >
                     {tr('Cancel edit', 'সম্পাদনা বাতিল করুন')}
                   </button>
@@ -1995,7 +2024,7 @@ export default function Settings({
                     <button
                       type="button"
                       onClick={() => setContactMessage('')}
-                      className="text-xs text-rosesoft-300 underline"
+                      className="inline-flex min-h-11 items-center text-xs text-rosesoft-300 underline"
                     >
                       {tr('Clear message', 'বার্তা মুছুন')}
                     </button>
@@ -2083,7 +2112,7 @@ export default function Settings({
                         type="button"
                         onClick={() => void removeCustomSupportMessage(item.id)}
                         aria-label={tr(`Remove saved message ${item.label}`, `সংরক্ষিত বার্তা সরান: ${supportMessageLabel(item, language, itemIdx)}`)}
-                        className="min-h-9 shrink-0 rounded-lg px-2 text-xs text-rosesoft-300 hover:bg-rosesoft-300/10"
+                        className="min-h-11 shrink-0 rounded-lg px-2.5 text-xs text-rosesoft-300 hover:bg-rosesoft-300/10"
                       >
                         {tr('Remove', 'সরান')}
                       </button>
@@ -2225,7 +2254,7 @@ export default function Settings({
                               }}
                               disabled={planEditingPaused}
                             aria-label={tr(`Edit coping step ${idx + 1}`, `সামলে ওঠার ধাপ সম্পাদনা করুন: ${idx + 1}`)}
-                              className="min-h-9 rounded-lg px-2 text-xs font-medium text-glow-300 hover:bg-glow-500/10"
+                              className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-glow-300 hover:bg-glow-500/10"
                             >
                               {tr('Edit', 'সম্পাদনা করুন')}
                             </button>
@@ -2234,7 +2263,7 @@ export default function Settings({
                               onClick={() => void removePlanStep(idx)}
                               disabled={planEditingPaused}
                               aria-label={tr(`Remove coping step ${idx + 1}`, `সামলে ওঠার ধাপ সরান: ${idx + 1}`)}
-                              className="min-h-9 rounded-lg px-2 text-xs font-medium text-rosesoft-300 hover:bg-rosesoft-300/10"
+                              className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-rosesoft-300 hover:bg-rosesoft-300/10"
                             >
                               {tr('Remove', 'সরান')}
                             </button>
@@ -2317,7 +2346,7 @@ export default function Settings({
                     type="button"
                     disabled={planEditingPaused}
                     onClick={() => setShowBackupNotes(true)}
-                    className="text-xs text-glow-300 underline"
+                    className="inline-flex min-h-11 items-center text-xs text-glow-300 underline"
                   >
                     {tr('+ Add extra backup contact note', '+ অতিরিক্ত ব্যাকআপ যোগাযোগের নোট যোগ করুন')}
                   </button>
@@ -2358,7 +2387,7 @@ export default function Settings({
                         type="button"
                         disabled={planEditingPaused}
                       onClick={() => void clearBackupNotes()}
-                        className="text-xs text-rosesoft-300 underline"
+                        className="inline-flex min-h-11 items-center text-xs text-rosesoft-300 underline"
                       >
                         {tr('Remove notes', 'নোট সরান')}
                       </button>
@@ -2427,7 +2456,7 @@ export default function Settings({
                               }}
                               disabled={planEditingPaused}
                             aria-label={tr(`Edit emergency note ${idx + 1}`, `জরুরি নোট সম্পাদনা করুন: ${idx + 1}`)}
-                              className="min-h-9 rounded-lg px-2 text-xs font-medium text-glow-300 hover:bg-glow-500/10"
+                              className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-glow-300 hover:bg-glow-500/10"
                             >
                               {tr('Edit', 'সম্পাদনা করুন')}
                             </button>
@@ -2436,7 +2465,7 @@ export default function Settings({
                               onClick={() => void removeEmergencyItem(idx)}
                               disabled={planEditingPaused}
                               aria-label={tr(`Remove emergency note ${idx + 1}`, `জরুরি নোট সরান: ${idx + 1}`)}
-                              className="min-h-9 rounded-lg px-2 text-xs font-medium text-rosesoft-300 hover:bg-rosesoft-300/10"
+                              className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-rosesoft-300 hover:bg-rosesoft-300/10"
                             >
                               {tr('Remove', 'সরান')}
                             </button>
@@ -2473,6 +2502,20 @@ export default function Settings({
               </PrimaryButton>
             )}
 
+            <label className="mb-2 flex items-start gap-2 text-xs leading-relaxed text-mist-300">
+              <input
+                type="checkbox"
+                checked={includePlanContacts}
+                onChange={(e) => setIncludePlanContacts(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                {tr(
+                  "Print/copy includes your trusted people's names and phone numbers so the plan works offline. Only print or share it where you are comfortable with those numbers being seen.",
+                  'প্রিন্ট/কপিতে বিশ্বস্ত মানুষদের নাম ও ফোন নম্বর থাকবে, যাতে পরিকল্পনাটি অফলাইনেও কাজ করে। যেখানে এই নম্বরগুলো দেখা যাওয়ায় আপনি স্বস্তি বোধ করেন, শুধু সেখানেই প্রিন্ট বা শেয়ার করুন।',
+                )}
+              </span>
+            </label>
             <div className="grid grid-cols-2 gap-2">
               <GhostButton onClick={printPlan} disabled={planEditingPaused}>{tr('Print', 'ছাপুন')}</GhostButton>
               <GhostButton onClick={() => void copyPlan()} disabled={planEditingPaused}>{tr('Copy as text', 'টেক্সট হিসেবে কপি করুন')}</GhostButton>

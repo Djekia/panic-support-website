@@ -64,7 +64,7 @@ export default class ErrorBoundary extends Component<Props, State> {
         className="min-h-dvh flex flex-col items-center justify-center px-6 py-12 text-center"
       >
         <div className="w-full max-w-sm flex flex-col gap-4">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-glow-400 font-medium">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-glow-300 font-medium">
             {t('error.eyebrow')}
           </p>
           <h1 className="text-2xl font-semibold text-mist-100">

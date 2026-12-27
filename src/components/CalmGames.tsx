@@ -98,7 +98,7 @@ interface RippleRing {
 const ORB_WORDS = [
   { word: 'Breathe', wordBn: 'শ্বাস নিন', phrase: 'Drop your shoulders and soften your jaw.', phraseBn: 'কাঁধ নামিয়ে চোয়ালের টান ছেড়ে দিন।' },
   { word: 'Here', wordBn: 'এখানে', phrase: 'Feel your feet resting on the floor.', phraseBn: 'পায়ের পাতা মেঝেতে আছে অনুভব করুন।' },
-  { word: 'Pass', wordBn: 'কেটে যাবে', phrase: 'Adrenaline waves peak and pass on their own.', phraseBn: 'অ্যাড্রেনালিনের ঢেউ নিজে থেকেই বেড়ে আবার কেটে যায়।' },
+  { word: 'Ease', wordBn: 'কমে', phrase: 'Panic waves usually peak and ease. If you have worrying physical symptoms or feel unsafe, call 999 first or seek urgent care.', phraseBn: 'প্যানিকের ঢেউ সাধারণত চূড়ায় উঠে কমে। উদ্বেগজনক শারীরিক লক্ষণ থাকলে বা অনিরাপদ বোধ করলে প্রথমে 999-এ কল করুন বা জরুরি চিকিৎসা নিন।' },
   { word: 'Steady', wordBn: 'স্থির', phrase: 'Notice the chair or floor supporting you.', phraseBn: 'চেয়ার বা মেঝে আপনাকে ধরে রেখেছে, লক্ষ করুন।' },
   { word: 'Soften', wordBn: 'নরম করুন', phrase: 'Let your hands unclench gently.', phraseBn: 'হাতের মুঠো আলতো করে খুলে দিন।' },
   { word: 'Safe', wordBn: 'নিরাপদ', phrase: 'You only need this single moment right now.', phraseBn: 'এখন শুধু এই একটি মুহূর্তই দরকার।' },

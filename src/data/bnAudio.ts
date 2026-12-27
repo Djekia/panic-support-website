@@ -45,3 +45,42 @@ export function resolveBnAudioSrc(b64Path: string): Promise<string> {
   }
   return cached;
 }
+
+
+/** Tiny silent WAV used only to unlock an <audio> element inside the
+    tap gesture, before the async base64 decode resolves. Without it,
+    play() after the await can be rejected as not user-initiated.
+    Served as a blob: URL because the hosting CSP media-src allows
+    blob: but not data:. */
+const SILENT_WAV_BASE64 =
+  'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+
+let primerUrl: string | null = null;
+
+export function silentAudioPrimerSrc(): string {
+  if (!primerUrl) {
+    try {
+      const binary = atob(SILENT_WAV_BASE64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1)
+        bytes[i] = binary.charCodeAt(i);
+      primerUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+    } catch {
+      primerUrl = `data:audio/wav;base64,${SILENT_WAV_BASE64}`;
+    }
+  }
+  return primerUrl;
+}
+
+/** Call synchronously from the tap handler. Handlers for the real
+    clip must ignore primer ended/error events until the real src
+    is assigned. */
+export function primeAudioElement(audio: HTMLAudioElement): void {
+  try {
+    audio.src = silentAudioPrimerSrc();
+    const played = audio.play();
+    if (played) void played.catch(() => {});
+  } catch {
+    /* the real clip attempt below still runs and reports honestly */
+  }
+}
