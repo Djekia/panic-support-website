@@ -40,6 +40,26 @@ We expect everyone who participates to follow our [Code of Conduct](CODE_OF_COND
 3. Run `npm test` and `npm run build` (and any relevant checks) to make sure the tests pass and TypeScript and Vite build cleanly.
 4. Open a pull request against `main`. Summarize what changed and why, and reference the related issue (e.g., `Closes #1`).
 
+## Bundle Size Budgets
+
+CI fails when the build grows past a limit in `bundle-budgets.json`. All limits are gzip bytes. To check a change yourself:
+
+```bash
+npm run build
+npm run check:bundle
+```
+
+| Budget | What it covers |
+| --- | --- |
+| `entry` | The script every visitor downloads first |
+| `panicMode` | The Calm space screen |
+| `largestLazyChunk` | The largest script that is loaded later |
+| `precache` | Everything the service worker stores for offline use |
+
+The check also fails when the AI chat, the emergency map or audio files end up in the offline files.
+
+When a budget is exceeded, first try to load the new code lazily. If the growth is needed, raise `limitBytes` and update `reason` in the same pull request, and say in its description why the extra download is worth it. A maintainer approves the new limit by approving the pull request.
+
 ## GitHub Actions Pinning
 
 Actions in `.github/workflows/` are pinned to full commit SHAs, each with a version comment (for example `# v4.4.0`). To update one, look up the commit of the new release tag (`gh api repos/<owner>/<action>/git/ref/tags/<tag>`, resolving annotated tags to their commit), replace the SHA, and update the comment. Dependabot can also keep pinned SHAs up to date once it is enabled for the `github-actions` ecosystem.

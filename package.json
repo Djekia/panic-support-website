@@ -31,6 +31,7 @@
   "private": true,
   "scripts": {
     "build": "tsc -b && vite build",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
     "dev": "vite",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{json,md,html,ts}\"",

@@ -1,0 +1,18 @@
+{
+  "entry": {
+    "limitBytes": 200000,
+    "reason": "Everyone downloads this before anything shows. Measured 186 kB."
+  },
+  "panicMode": {
+    "limitBytes": 8000,
+    "reason": "The Calm space screen itself has to open at once. Measured 6 kB."
+  },
+  "largestLazyChunk": {
+    "limitBytes": 150000,
+    "reason": "The largest one is the Firestore SDK, measured 140 kB. Anything larger is a new heavy dependency."
+  },
+  "precache": {
+    "limitBytes": 880000,
+    "reason": "Downloaded on the first visit so that the site works offline. Measured 845 kB, of which 461 kB are images. Lower this when #374 makes it smaller."
+  }
+}
